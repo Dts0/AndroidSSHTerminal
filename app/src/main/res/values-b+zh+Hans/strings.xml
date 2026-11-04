@@ -71,13 +71,9 @@
     <string name="file_transfer_completed">文件传输完成</string>
     <string name="file_transfer_cancelled">文件传输已取消</string>
     <string name="file_transfer_failed">文件传输失败，请检查连接、文件权限和可用空间</string>
-    <string name="file_transfer_overwrite_title">覆盖远程文件？</string>
-    <string name="file_transfer_overwrite_message">“%1$s”已存在。继续上传将覆盖它。</string>
-    <string name="file_transfer_overwrite">覆盖</string>
     <string name="file_transfer_invalid_name">无法获取有效的文件名</string>
-    <string name="file_transfer_overwrite_check_failed">无法确认远程文件是否存在，上传已取消</string>
     <string name="file_transfer_download_request_expired">下载请求已失效，请重新选择文件</string>
-    <string name="file_transfer_incomplete_document_cleanup_failed">无法删除文件选择器创建的空文件，请手动删除</string>
+    <string name="file_transfer_incomplete_document_cleanup_failed">无法清理未完成的下载，请检查目标目录并手动删除不完整文件</string>
     <string name="file_transfer_directory_limited">目录内容过多，仅显示前 %1$d 项</string>
     <string name="file_transfer_folder">文件夹</string>
     <string name="file_transfer_symbolic_link">符号链接</string>
@@ -169,8 +165,6 @@
     <string name="error_ssh_disconnected">SSH 连接已断开</string>
     <string name="error_remote_directory_limit">远程目录项目过多（最多 %1$d 项）</string>
     <string name="error_sftp_disconnected">SFTP 连接已断开</string>
-    <string name="error_remote_exists">远程目标已存在，需要确认覆盖</string>
-    <string name="error_overwrite_regular_only">仅允许覆盖远程普通文件</string>
     <string name="error_read_credentials">无法读取 SSH 凭据</string>
     <string name="error_save_fingerprint">无法保存主机指纹</string>
     <string name="error_file_name_required">文件名不能为空</string>
@@ -205,4 +199,11 @@
     <string name="settings_system_unavailable">此设备无法打开系统设置。</string>
     <string name="keep_alive_channel">SSH 保活</string>
     <string name="keep_alive_disable">关闭保活</string>
+    <string name="file_transfer_conflict_title">文件已存在</string>
+    <string name="file_transfer_conflict_message">“%1$s”已存在。请选择重命名或取消。</string>
+    <string name="file_transfer_rename">重命名</string>
+    <string name="file_transfer_filename">文件名</string>
+    <string name="file_transfer_save_name">继续</string>
+    <string name="file_transfer_download_name_changed">保存文件名已调整为：%1$s</string>
+    <string name="file_transfer_download_completed_filename">下载完成：%1$s</string>
 </resources>

@@ -430,7 +430,7 @@ internal class SSHConnection(
             val canonicalPath = sftp.realpath(path.ifBlank { "." })
             val entries = ArrayList<RemoteFileEntry>()
             var exceededLimit = false
-            sftp.ls(canonicalPath) { entry ->
+            sftp.ls(quoteSftpPath(canonicalPath)) { entry ->
                 val rawName = entry.filename
                 if (rawName != "." && rawName != "..") {
                     if (entries.size >= MAX_DIRECTORY_ENTRIES) {
@@ -440,7 +440,7 @@ internal class SSHConnection(
                     val attrs = entry.attrs
                     entries += RemoteFileEntry(
                         // Preserve the exact protocol name for equality and
-                        // overwrite checks. UI must escape control characters
+                        // name-conflict checks. UI must escape control characters
                         // before rendering this untrusted string.
                         name = rawName,
                         path = joinRemotePath(canonicalPath, rawName),
@@ -472,42 +472,33 @@ internal class SSHConnection(
             resolveRemoteFile(SftpRemoteFileAccess(sftp), path)
         }
 
+    override suspend fun inspectUploadTarget(directory: String, name: String): RemoteFileEntry? =
+        withSftpChannel(isTransfer = false) { sftp ->
+            requireValidRemoteFileName(name)
+            val canonical = sftp.realpath(directory.ifBlank { "." })
+            remoteUploadTarget(sftp, joinRemotePath(canonical, name))
+        }
+
     override suspend fun uploadFile(
         input: InputStream,
         remoteDirectory: String,
         fileName: String,
-        overwriteExisting: Boolean,
         totalBytes: Long?,
         onProgress: (Long) -> Unit
     ): Unit = withSftpChannel(isTransfer = true) { sftp ->
         requireValidRemoteFileName(fileName)
         val canonicalDirectory = sftp.realpath(remoteDirectory.ifBlank { "." })
         val targetPath = joinRemotePath(canonicalDirectory, fileName)
-        val temporaryPath = joinRemotePath(
-            canonicalDirectory,
-            ".sshtool-upload-${UUID.randomUUID()}"
-        )
+        val temporaryPath = joinRemotePath(canonicalDirectory, ".sshtool-upload-${UUID.randomUUID()}")
         val context = currentCoroutineContext()
         var completed = false
-        var backupPath: String? = null
-        var backupContainsOriginal = false
         var commitProtected = false
         try {
-            sftp.put(
-                input,
-                temporaryPath,
-                progressMonitor(context, totalBytes, onProgress),
-                ChannelSftp.OVERWRITE
-            )
+            sftp.put(input, quoteSftpPath(temporaryPath),
+                progressMonitor(context, totalBytes, onProgress), ChannelSftp.OVERWRITE)
             context.ensureActive()
-            // Once the complete temporary upload exists, keep the short
-            // rename/compensation transaction intact. A cancel still marks
-            // the coroutine cancelled, but cancelFileTransfer() must not tear
-            // down this channel while the original target is parked as a
-            // backup.
             commitProtected = synchronized(resourceLock) {
-                if (closed.get() || activeTransferChannel !== sftp ||
-                    !sftp.isConnected || !context.isActive) {
+                if (closed.get() || activeTransferChannel !== sftp || !sftp.isConnected || !context.isActive) {
                     false
                 } else {
                     activeTransferCommitInProgress = true
@@ -518,64 +509,34 @@ internal class SSHConnection(
                 context.ensureActive()
                 throw UserStateException(UserMessage(R.string.error_sftp_disconnected))
             }
-            // UI performs overwrite confirmation. Preserve the old file until
-            // the complete temporary upload is present, and retain a backup
-            // while committing so a failed rename can be compensated.
-            val existingTarget = remotePathAttributesOrNull(sftp, targetPath)
-            if (existingTarget != null) {
-                if (!overwriteExisting) {
-                    throw UserStateException(UserMessage(R.string.error_remote_exists))
-                }
-                require(existingTarget.isReg) {
-                    throw UserArgumentException(UserMessage(R.string.error_overwrite_regular_only))
-                }
-                backupPath = joinRemotePath(
-                    canonicalDirectory,
-                    ".sshtool-backup-${UUID.randomUUID()}"
-                )
-                sftp.rename(targetPath, backupPath)
-                backupContainsOriginal = true
-                // lstat again after rename. The target can change between the
-                // first check and rename; never replace a concurrently-created
-                // directory or symlink with the uploaded file.
-                val movedTarget = sftp.lstat(backupPath)
-                require(movedTarget.isReg && !movedTarget.isLink) {
-                    throw UserArgumentException(UserMessage(R.string.error_overwrite_regular_only))
-                }
+            val sshSession = synchronized(resourceLock) { session }
+                ?: throw UserStateException(UserMessage(R.string.error_sftp_disconnected))
+            // Always use no-replace rename, including when the target appears during upload.
+            SftpNoReplaceRename(sshSession).use { commit ->
+                context.ensureActive()
+                commitPreparedUpload(object : PreparedUploadDestination {
+                    override fun inspect() = remoteUploadTarget(sftp, targetPath)
+                    override fun installNoReplace() = commit.rename(temporaryPath, targetPath)
+                }) { context.ensureActive() }
+                completed = true
             }
-            sftp.rename(temporaryPath, targetPath)
-            completed = true
-            backupPath?.let { runCatching { sftp.rm(it) } }
         } finally {
-            if (!completed) {
-                runCatching { sftp.rm(temporaryPath) }
-                backupPath?.takeIf { backupContainsOriginal }?.let { backup ->
-                    // Compensation must never replace the primary exception.
-                    // Restore only into an empty target slot so a concurrent
-                    // writer's new target is not overwritten.
-                    val targetIsAbsent = runCatching {
-                        remotePathAttributesOrNull(sftp, targetPath) == null
-                    }.getOrDefault(false)
-                    if (targetIsAbsent) runCatching { sftp.rename(backup, targetPath) }
-                }
-            }
-            val closeAfterCommit = if (commitProtected) {
-                synchronized(resourceLock) {
-                    if (activeTransferChannel === sftp) {
-                        activeTransferCommitInProgress = false
-                    }
-                    closed.get()
-                }
-            } else {
-                false
-            }
-            // Explicit teardown marks the logical transport closed immediately,
-            // but physical channel shutdown is deferred across the small
-            // rename/compensation window. Close now that the remote target is
-            // either committed or restored. Never wait while holding
-            // resourceLock: the teardown path and this finally share it.
+            if (!completed) runCatching { sftp.rm(quoteSftpPath(temporaryPath)) }
+            val closeAfterCommit = if (commitProtected) synchronized(resourceLock) {
+                if (activeTransferChannel === sftp) activeTransferCommitInProgress = false
+                closed.get()
+            } else false
             if (closeAfterCommit) closeTransport()
         }
+    }
+
+    private fun remoteUploadTarget(sftp: ChannelSftp, path: String): RemoteFileEntry? {
+        val attrs = remotePathAttributesOrNull(sftp, path) ?: return null
+        return RemoteFileEntry(
+            name = path.substringAfterLast('/'), path = path,
+            isDirectory = attrs.isDir, isSymbolicLink = attrs.isLink,
+            size = attrs.size, modifiedTimeMillis = attrs.mTime.toLong() * 1_000
+        )
     }
 
     override suspend fun downloadFile(
@@ -591,7 +552,7 @@ internal class SSHConnection(
         val expectedBytes = target.size.takeIf { it >= 0 } ?: totalBytes
         val context = currentCoroutineContext()
         sftp.get(
-            canonicalPath,
+            quoteSftpPath(canonicalPath),
             output,
             progressMonitor(context, expectedBytes, onProgress),
             ChannelSftp.OVERWRITE,
@@ -780,7 +741,7 @@ internal class SSHConnection(
         sftp: ChannelSftp,
         path: String
     ): com.jcraft.jsch.SftpATTRS? = try {
-        sftp.lstat(path)
+        sftp.lstat(quoteSftpPath(path))
     } catch (failure: SftpException) {
         if (failure.id == ChannelSftp.SSH_FX_NO_SUCH_FILE) null else throw failure
     }

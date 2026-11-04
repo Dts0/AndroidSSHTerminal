@@ -71,13 +71,9 @@
     <string name="file_transfer_completed">ファイル転送が完了しました</string>
     <string name="file_transfer_cancelled">ファイル転送をキャンセルしました</string>
     <string name="file_transfer_failed">ファイル転送に失敗しました。接続、ファイルの権限、空き容量を確認してください</string>
-    <string name="file_transfer_overwrite_title">リモートファイルを上書きしますか？</string>
-    <string name="file_transfer_overwrite_message">「%1$s」は既に存在します。続行すると上書きされます。</string>
-    <string name="file_transfer_overwrite">上書き</string>
     <string name="file_transfer_invalid_name">有効なファイル名を取得できません</string>
-    <string name="file_transfer_overwrite_check_failed">リモートファイルの存在を確認できません。アップロードをキャンセルしました</string>
     <string name="file_transfer_download_request_expired">ダウンロード要求が失効しました。ファイルを再選択してください</string>
-    <string name="file_transfer_incomplete_document_cleanup_failed">ファイル選択画面で作成した空のファイルを削除できません。手動で削除してください</string>
+    <string name="file_transfer_incomplete_document_cleanup_failed">未完了のダウンロードを削除できません。保存先を確認し、不完全なファイルを手動で削除してください。</string>
     <string name="file_transfer_directory_limited">項目が多すぎます。最初の %1$d 件のみ表示しています</string>
     <string name="file_transfer_folder">フォルダー</string>
     <string name="file_transfer_symbolic_link">シンボリックリンク</string>
@@ -169,8 +165,6 @@
     <string name="error_ssh_disconnected">SSH 接続が切断されています</string>
     <string name="error_remote_directory_limit">リモートディレクトリの項目が多すぎます（最大 %1$d 件）</string>
     <string name="error_sftp_disconnected">SFTP 接続が切断されています</string>
-    <string name="error_remote_exists">リモートの接続先に既存のファイルがあります。上書きを確認してください</string>
-    <string name="error_overwrite_regular_only">上書きできるのはリモートの通常ファイルのみです</string>
     <string name="error_read_credentials">SSH 認証情報を読み込めません</string>
     <string name="error_save_fingerprint">ホストのフィンガープリントを保存できません</string>
     <string name="error_file_name_required">ファイル名は空にできません</string>
@@ -205,4 +199,11 @@
     <string name="settings_system_unavailable">この端末ではシステム設定を開けません。</string>
     <string name="keep_alive_channel">SSH 接続維持</string>
     <string name="keep_alive_disable">接続維持をオフにする</string>
+    <string name="file_transfer_conflict_title">ファイルが既に存在します</string>
+    <string name="file_transfer_conflict_message">「%1$s」は既に存在します。名前変更またはキャンセルを選択してください。</string>
+    <string name="file_transfer_rename">名前変更</string>
+    <string name="file_transfer_filename">ファイル名</string>
+    <string name="file_transfer_save_name">続行</string>
+    <string name="file_transfer_download_name_changed">保存ファイル名が変更されました：%1$s</string>
+    <string name="file_transfer_download_completed_filename">ダウンロード完了：%1$s</string>
 </resources>

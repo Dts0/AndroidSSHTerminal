@@ -73,13 +73,9 @@
     <string name="file_transfer_completed">File transfer completed</string>
     <string name="file_transfer_cancelled">File transfer cancelled</string>
     <string name="file_transfer_failed">File transfer failed. Check the connection, file permissions, and available space.</string>
-    <string name="file_transfer_overwrite_title">Overwrite remote file?</string>
-    <string name="file_transfer_overwrite_message">“%1$s” already exists. Continuing will overwrite it.</string>
-    <string name="file_transfer_overwrite">Overwrite</string>
     <string name="file_transfer_invalid_name">Unable to get a valid filename</string>
-    <string name="file_transfer_overwrite_check_failed">Unable to check whether the remote file exists. Upload cancelled.</string>
     <string name="file_transfer_download_request_expired">The download request has expired. Select the file again.</string>
-    <string name="file_transfer_incomplete_document_cleanup_failed">Unable to delete the empty file created by the file picker. Please delete it manually.</string>
+    <string name="file_transfer_incomplete_document_cleanup_failed">Unable to remove an incomplete download. Check the destination directory and delete it manually.</string>
     <string name="file_transfer_directory_limited">Too many entries. Showing only the first %1$d.</string>
     <string name="file_transfer_folder">Folder</string>
     <string name="file_transfer_symbolic_link">Symbolic link</string>
@@ -190,8 +186,6 @@
     <string name="error_ssh_disconnected">SSH connection is closed</string>
     <string name="error_remote_directory_limit">Too many directory entries (maximum %1$d)</string>
     <string name="error_sftp_disconnected">SFTP connection is closed</string>
-    <string name="error_remote_exists">The remote destination exists. Confirm overwrite first.</string>
-    <string name="error_overwrite_regular_only">Only regular remote files can be overwritten</string>
     <string name="error_read_credentials">Unable to read SSH credentials</string>
     <string name="error_save_fingerprint">Unable to save host fingerprint</string>
     <string name="error_file_name_required">Filename cannot be empty</string>
@@ -230,4 +224,11 @@
     <string name="settings_system_unavailable">System settings are unavailable on this device.</string>
     <string name="keep_alive_channel">SSH keep-alive</string>
     <string name="keep_alive_disable">Turn off keep-alive</string>
+    <string name="file_transfer_conflict_title">File already exists</string>
+    <string name="file_transfer_conflict_message">“%1$s” already exists. Rename the upload or cancel.</string>
+    <string name="file_transfer_rename">Rename</string>
+    <string name="file_transfer_filename">File name</string>
+    <string name="file_transfer_save_name">Continue</string>
+    <string name="file_transfer_download_name_changed">Save name changed to: %1$s</string>
+    <string name="file_transfer_download_completed_filename">Download complete: %1$s</string>
 </resources>

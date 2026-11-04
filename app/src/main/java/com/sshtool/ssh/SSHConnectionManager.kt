@@ -433,12 +433,18 @@ class SSHConnectionManager internal constructor(
     suspend fun listRemoteFiles(sessionId: String, path: String = "."): List<RemoteFileEntry> =
         listRemoteDirectory(sessionId, path).entries
 
+    suspend fun inspectUploadTarget(sessionId: String, directory: String, name: String): RemoteFileEntry? {
+        val operation = currentOperation(sessionId)
+        val result = operation.connection.inspectUploadTarget(directory, name)
+        requireCurrentOperation(sessionId, operation)
+        return result
+    }
+
     suspend fun uploadFile(
         sessionId: String,
         input: InputStream,
         remoteDirectory: String,
         fileName: String,
-        overwriteExisting: Boolean = false,
         totalBytes: Long? = null
     ) {
         require(fileName.isNotBlank()) { throw UserArgumentException(UserMessage(R.string.error_file_name_required)) }
@@ -453,7 +459,6 @@ class SSHConnectionManager internal constructor(
                 input,
                 remoteDirectory,
                 fileName,
-                overwriteExisting,
                 totalBytes,
                 onProgress
             )
@@ -841,7 +846,8 @@ class SSHConnectionManager internal constructor(
                         transferredBytes,
                         totalBytes,
                         "File transfer failed",
-                        userMessage = UserMessage(R.string.file_transfer_failed)
+                        userMessage = (failure as? com.sshtool.util.UserMessageCarrier)?.userMessage
+                            ?: UserMessage(R.string.file_transfer_failed)
                     )
                 )
                 throw failure

@@ -1,8 +1,8 @@
 package com.sshtool.ui.terminal
 
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -14,13 +14,22 @@ import com.sshtool.data.repository.HostRepository
 import com.sshtool.ssh.FileTransferDirection
 import com.sshtool.ssh.FileTransferState
 import com.sshtool.ssh.PortForwardRuntimeState
+import com.sshtool.ssh.RemoteDestinationConflict
 import com.sshtool.ssh.RemoteDirectoryListing
+import com.sshtool.ssh.RemoteFileEntry
 import com.sshtool.ssh.SSHConnectionListener
 import com.sshtool.ssh.SSHConnectionManager
 import com.sshtool.ssh.SSHConnectionState
+import com.sshtool.ui.filetransfer.CreatedDownloadDocument
+import com.sshtool.ui.filetransfer.TransferAnswer
+import com.sshtool.ui.filetransfer.TransferInteraction
+import com.sshtool.ui.filetransfer.escapeRemoteText
+import com.sshtool.ui.filetransfer.isValidTransferName
+import com.sshtool.ui.filetransfer.toSafeDocumentName
 import com.sshtool.util.UserArgumentException
 import com.sshtool.util.UserIOException
 import com.sshtool.util.UserMessage
+import com.sshtool.util.UserMessageCarrier
 import com.termux.terminal.TerminalSession
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
@@ -79,8 +88,15 @@ class TerminalViewModel(private val repository: HostRepository) : ViewModel() {
     private data class TransferStateOverride(
         val state: FileTransferState,
         /** Preserve the local state only until the manager advances this session. */
-        val managerStateAtCreation: FileTransferState
+        val managerStateAtCreation: FileTransferState,
+        val waitingForManager: Boolean = false
     )
+
+    private val transferInteraction = TransferInteraction()
+    internal val transferPrompts = transferInteraction.prompts
+    private val localDownloadStates = mutableMapOf<String, FileTransferState>()
+    private val receivingDownloads = mutableSetOf<String>()
+    private var cleared = false
 
     private val manager = SSHConnectionManager()
     private val keepAliveController = SSHToolApp.instance.keepAliveController
@@ -120,9 +136,16 @@ class TerminalViewModel(private val repository: HostRepository) : ViewModel() {
         viewModelScope.launch {
             manager.fileTransferStates.collect { states ->
                 managerFileTransferStates = states
+                receivingDownloads.forEach { sessionId ->
+                    val progress = states[sessionId]
+                    if (progress is FileTransferState.Running && localDownloadStates[sessionId] is FileTransferState.Running) {
+                        localDownloadStates[sessionId] = progress
+                    }
+                }
                 transferStateOverrides.entries.removeAll { (sessionId, override) ->
-                    (states[sessionId] ?: FileTransferState.Idle) !=
-                        override.managerStateAtCreation
+                    val state = states[sessionId] ?: FileTransferState.Idle
+                    (!override.waitingForManager || state is FileTransferState.Running) &&
+                        state != override.managerStateAtCreation
                 }
                 publish()
             }
@@ -188,7 +211,12 @@ class TerminalViewModel(private val repository: HostRepository) : ViewModel() {
             onMain {
                 if (sessions[managed.id] === managed &&
                     managed.operationGeneration.get() == operationGeneration) {
+                    val wasConnected = managed.connectionState is SSHConnectionState.Connected
                     managed.connectionState = state
+                    if (wasConnected && state !is SSHConnectionState.Connected) {
+                        // A pending prompt or network transfer cannot continue after disconnect.
+                        cancelFileTransfer(managed.id)
+                    }
                     // A resize attempted while the SSH shell is still opening
                     // is intentionally ignored by the transport. Re-send this
                     // session's current emulator geometry at its own Connected
@@ -340,11 +368,13 @@ class TerminalViewModel(private val repository: HostRepository) : ViewModel() {
             matching.forEach { managed ->
                 sessions.remove(managed.id)
                 managed.operationGeneration.incrementAndGet()
-                transferRequestJobs.remove(managed.id)?.let { job ->
-                    job.cancel()
-                    localTransferJobs += job
+                val job = transferRequestJobs.remove(managed.id)
+                job?.let {
+                    it.cancel()
+                    localTransferJobs += it
                 }
                 transferStateOverrides.remove(managed.id)
+                if (job?.isCompleted != false) localDownloadStates.remove(managed.id)
                 resetFileTransferSessions.remove(managed.id)
                 managed.bridge.close()
             }
@@ -444,127 +474,187 @@ class TerminalViewModel(private val repository: HostRepository) : ViewModel() {
         return manager.resolveRemoteEntry(sessionId, path)
     }
 
-    /** Start an upload owned by this activity ViewModel, not by the file page. */
-    fun uploadFile(
-        sessionId: String,
-        source: Uri,
-        remoteDirectory: String,
-        fileName: String,
-        overwriteExisting: Boolean = false
-    ) {
+    /** Own the prompt and transfer together so view recreation never loses a conflict decision. */
+    fun uploadFile(sessionId: String, source: Uri, remoteDirectory: String, fileName: String? = null) {
         if (!canStartTransfer(sessionId)) return
-        val managerStateBeforeRequest =
-            managerFileTransferStates[sessionId] ?: FileTransferState.Idle
-        beginTransferRequest(
-            sessionId,
-            FileTransferState.Running(
-                direction = FileTransferDirection.UPLOAD,
-                remotePath = remotePath(remoteDirectory, fileName),
-                transferredBytes = 0
-            ),
-            managerStateBeforeRequest
-        )
+        beginTransferRequest(sessionId, FileTransferState.Running(
+            FileTransferDirection.UPLOAD, remotePath(remoteDirectory, fileName.orEmpty()), 0
+        ), managerTransferState(sessionId))
         val job = viewModelScope.launch {
+            var path = remotePath(remoteDirectory, fileName.orEmpty())
             try {
-                withContext(Dispatchers.IO) {
-                    val resolver = repositoryContext().contentResolver
-                    val totalBytes = queryContentSize(source)
-                    val input = resolver.openInputStream(source)
-                        ?: throw UserIOException(UserMessage(R.string.error_open_document))
-                    input.use {
-                        manager.uploadFile(
-                            sessionId = sessionId,
-                            input = it,
-                            remoteDirectory = remoteDirectory,
-                            fileName = fileName,
-                            overwriteExisting = overwriteExisting,
-                            totalBytes = totalBytes
-                        )
+                val name = fileName ?: withContext(Dispatchers.IO) { queryDisplayName(source) }
+                require(isValidTransferName(name)) {
+                    throw UserArgumentException(UserMessage(R.string.file_transfer_invalid_name))
+                }
+                var selectedName = name
+                while (true) {
+                    val selected = transferInteraction.resolveName(sessionId, name, selectedName,
+                        exists = { candidate -> withContext(Dispatchers.IO) {
+                            manager.inspectUploadTarget(sessionId, remoteDirectory, candidate) != null
+                        } })
+                    selectedName = selected
+                    path = remotePath(remoteDirectory, selectedName)
+                    try {
+                        withContext(Dispatchers.IO) {
+                            val input = repositoryContext().contentResolver.openInputStream(source)
+                                ?: throw UserIOException(UserMessage(R.string.error_open_document))
+                            input.use {
+                                manager.uploadFile(sessionId, it, remoteDirectory, selectedName,
+                                    totalBytes = queryContentSize(source))
+                            }
+                        }
+                        break
+                    } catch (_: RemoteDestinationConflict) {
+                        // A target appeared/changed after the dialog. Fresh consent is required.
+                        beginTransferRequest(sessionId, FileTransferState.Running(
+                            FileTransferDirection.UPLOAD, path, 0), managerTransferState(sessionId))
                     }
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                recordPreflightTransferFailure(
-                    sessionId,
-                    FileTransferDirection.UPLOAD,
-                    remotePath(remoteDirectory, fileName),
-                    managerStateBeforeRequest
-                )
-                // Provider exceptions can include a sensitive content URI.
-                Log.w(LOG_TAG, "Upload request failed")
+            } catch (failure: CancellationException) {
+                recordRequestCancelled(sessionId, FileTransferDirection.UPLOAD, path)
+                throw failure
+            } catch (failure: Exception) {
+                recordRequestFailure(sessionId, FileTransferDirection.UPLOAD, path, failure)
             }
         }
         trackTransferRequest(sessionId, job)
     }
 
-    /** Start a download and remove its SAF document when it stays incomplete. */
-    fun downloadFile(
-        sessionId: String,
-        remotePath: String,
-        destination: Uri,
-        totalBytes: Long? = null
-    ) {
-        if (!canStartTransfer(sessionId)) return
-        val managerStateBeforeRequest =
-            managerFileTransferStates[sessionId] ?: FileTransferState.Idle
-        beginTransferRequest(
-            sessionId,
-            FileTransferState.Running(
-                direction = FileTransferDirection.DOWNLOAD,
-                remotePath = remotePath,
-                transferredBytes = 0,
-                totalBytes = totalBytes
-            ),
-            managerStateBeforeRequest
-        )
+    /** ACTION_CREATE_DOCUMENT grants access to one newly created file, including in public Downloads. */
+    fun downloadFile(sessionId: String, entry: RemoteFileEntry, destination: Uri) {
+        if (!canStartTransfer(sessionId)) {
+            discardCreatedDownload(destination)
+            return
+        }
+        val running = FileTransferState.Running(FileTransferDirection.DOWNLOAD, entry.path, 0,
+            entry.size.takeIf { it >= 0 })
+        beginTransferRequest(sessionId, running, managerTransferState(sessionId))
+        localDownloadStates[sessionId] = running
+        val document = createdDownloadDocument(destination)
         val job = viewModelScope.launch {
-            var completed = false
+            receivingDownloads += sessionId
             try {
                 withContext(Dispatchers.IO) {
-                    val resolver = repositoryContext().contentResolver
-                    val output = resolver.openOutputStream(destination, "w")
-                        ?: throw UserIOException(UserMessage(R.string.error_create_document))
-                    output.use {
-                        manager.downloadFile(
-                            sessionId = sessionId,
-                            remotePath = remotePath,
-                            output = it,
-                            totalBytes = totalBytes
-                        )
-                    }
-                    completed = true
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                recordPreflightTransferFailure(
-                    sessionId,
-                    FileTransferDirection.DOWNLOAD,
-                    remotePath,
-                    managerStateBeforeRequest
-                )
-                // Provider exceptions can include a sensitive content URI.
-                Log.w(LOG_TAG, "Download request failed")
-            } finally {
-                if (!completed) {
-                    withContext(NonCancellable + Dispatchers.IO) {
-                        runCatching {
-                            repositoryContext().contentResolver.delete(destination, null, null)
-                        }.onFailure {
-                            Log.w(LOG_TAG, "Unable to delete incomplete download")
+                    document.receive(beforeTransfer = { actualName ->
+                        if (actualName != null && actualName != entry.name.toSafeDocumentName()) {
+                            withContext(Dispatchers.Main.immediate) {
+                                android.widget.Toast.makeText(repositoryContext(),
+                                    repositoryContext().getString(R.string.file_transfer_download_name_changed,
+                                        actualName.escapeRemoteText()), android.widget.Toast.LENGTH_LONG).show()
+                            }
                         }
+                    }) { output ->
+                        manager.downloadFile(sessionId, entry.path, output, entry.size.takeIf { it >= 0 })
                     }
+                }
+                recordDownloadCompleted(sessionId, entry, document.actualFileName)
+            } catch (failure: CancellationException) {
+                // The file is complete if cancellation arrives after the stream was closed.
+                if (document.completed) recordDownloadCompleted(sessionId, entry, document.actualFileName)
+                else recordRequestCancelled(sessionId, FileTransferDirection.DOWNLOAD, entry.path)
+                throw failure
+            } catch (failure: Exception) {
+                recordRequestFailure(sessionId, FileTransferDirection.DOWNLOAD, entry.path, failure)
+            } finally {
+                withContext(NonCancellable) {
+                    // Cancellation can happen before the IO block ever starts, including while
+                    // preparing the name notification. The picker-created file still belongs to us.
+                    if (!document.completed) withContext(Dispatchers.IO) { document.discard() }
+                    receivingDownloads -= sessionId
+                    if (cleared || sessionId !in sessions) localDownloadStates.remove(sessionId)
+                    if (document.cleanupFailed) showDownloadCleanupFailure()
                 }
             }
         }
         trackTransferRequest(sessionId, job)
+    }
+
+    private fun recordDownloadCompleted(sessionId: String, entry: RemoteFileEntry, actualName: String?) {
+        if (cleared || sessionId !in sessions) return
+        val managerState = managerTransferState(sessionId)
+        val bytes = (managerState as? FileTransferState.Completed)?.transferredBytes
+            ?: (localDownloadStates[sessionId] as? FileTransferState.Running)?.transferredBytes ?: 0
+        localDownloadStates[sessionId] = FileTransferState.Completed(
+            FileTransferDirection.DOWNLOAD, entry.path, bytes, bytes, localFileName = actualName)
+        publish()
+    }
+
+    private fun createdDownloadDocument(destination: Uri): CreatedDownloadDocument {
+        val resolver = repositoryContext().contentResolver
+        return CreatedDownloadDocument(
+            open = { resolver.openOutputStream(destination, "w")
+                ?: throw UserIOException(UserMessage(R.string.error_create_document)) },
+            remove = {
+                runCatching { DocumentsContract.deleteDocument(resolver, destination) }.getOrDefault(false) ||
+                    runCatching { resolver.delete(destination, null, null) > 0 }.getOrDefault(false)
+            },
+            readName = {
+                resolver.query(destination, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (column >= 0 && cursor.moveToFirst() && !cursor.isNull(column)) cursor.getString(column) else null
+                }
+            }
+        )
+    }
+
+    /** A cancelled/expired system picker result may already have created an empty document. */
+    internal fun discardCreatedDownload(destination: Uri) {
+        val document = createdDownloadDocument(destination)
+        viewModelScope.launch(NonCancellable + Dispatchers.IO) {
+            if (!document.discard()) showDownloadCleanupFailure()
+        }
+    }
+
+    private fun showDownloadCleanupFailure() {
+        viewModelScope.launch(NonCancellable + Dispatchers.Main.immediate) {
+            android.widget.Toast.makeText(repositoryContext(),
+                R.string.file_transfer_incomplete_document_cleanup_failed, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    internal fun answerTransferPrompt(sessionId: String, token: String, answer: TransferAnswer) =
+        transferInteraction.answer(sessionId, token, answer)
+
+    internal fun updateTransferNameInput(sessionId: String, token: String, input: String) =
+        transferInteraction.updateInput(sessionId, token, input)
+
+    private fun queryDisplayName(uri: Uri): String {
+        val resolver = repositoryContext().contentResolver
+        return runCatching { resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        } }.getOrNull()?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment?.substringAfterLast('/').orEmpty()
+    }
+
+    private fun recordRequestCancelled(sessionId: String, direction: FileTransferDirection, path: String) {
+        // A fully closed download wins over cancellation arriving after completion.
+        if (cleared || sessionId !in sessions || localDownloadStates[sessionId] is FileTransferState.Completed ||
+            localDownloadStates[sessionId] is FileTransferState.Failed) return
+        val state = FileTransferState.Cancelled(direction, path, 0)
+        if (direction == FileTransferDirection.DOWNLOAD) localDownloadStates[sessionId] = state
+        else transferStateOverrides[sessionId] = TransferStateOverride(state,
+            managerTransferState(sessionId))
+        publish()
+    }
+
+    private fun recordRequestFailure(
+        sessionId: String, direction: FileTransferDirection, path: String, failure: Exception
+    ) {
+        if (cleared || sessionId !in sessions) return
+        val state = FileTransferState.Failed(direction, path,
+            (localDownloadStates[sessionId] as? FileTransferState.Running)?.transferredBytes ?: 0,
+            error = "File transfer failed", userMessage = (failure as? UserMessageCarrier)?.userMessage
+                ?: UserMessage(R.string.file_transfer_failed))
+        if (direction == FileTransferDirection.DOWNLOAD) localDownloadStates[sessionId] = state
+        else transferStateOverrides[sessionId] = TransferStateOverride(state,
+            managerTransferState(sessionId))
+        publish()
     }
 
     fun cancelFileTransfer(sessionId: String) {
         val current = effectiveFileTransferState(sessionId)
         if (current is FileTransferState.Running) {
-            val managerState = managerFileTransferStates[sessionId] ?: FileTransferState.Idle
+            val managerState = managerTransferState(sessionId)
             transferStateOverrides[sessionId] = TransferStateOverride(
                 FileTransferState.Cancelled(
                     direction = current.direction,
@@ -577,6 +667,11 @@ class TerminalViewModel(private val repository: HostRepository) : ViewModel() {
             publish()
         }
         transferRequestJobs[sessionId]?.cancel()
+        if (localDownloadStates[sessionId] is FileTransferState.Running) {
+            localDownloadStates[sessionId] = (transferStateOverrides[sessionId]?.state
+                ?: FileTransferState.Cancelled(FileTransferDirection.DOWNLOAD, "", 0))
+            publish()
+        }
         manager.cancelFileTransfer(sessionId)
     }
 
@@ -585,6 +680,7 @@ class TerminalViewModel(private val repository: HostRepository) : ViewModel() {
         // streams and removes an incomplete SAF destination. This prevents a
         // new transfer from starting in that cleanup window.
         transferRequestJobs[sessionId]?.cancel()
+        if (!hasPendingFileTransfer(sessionId)) localDownloadStates.remove(sessionId)
         transferStateOverrides.remove(sessionId)
         resetFileTransferSessions += sessionId
         // Also interrupt a blocking JSch SFTP call immediately. A local job
@@ -592,6 +688,12 @@ class TerminalViewModel(private val repository: HostRepository) : ViewModel() {
         // both cancellation paths are required.
         manager.cancelFileTransfer(sessionId)
     }
+
+    internal fun hasPendingFileTransfer(sessionId: String): Boolean =
+        transferRequestJobs[sessionId]?.isCompleted == false
+
+    private fun managerTransferState(sessionId: String): FileTransferState =
+        manager.fileTransferStates.value[sessionId] ?: FileTransferState.Idle
 
     private fun canStartTransfer(sessionId: String): Boolean {
         val managed = sessions[sessionId] ?: return false
@@ -607,12 +709,14 @@ class TerminalViewModel(private val repository: HostRepository) : ViewModel() {
         managerStateBeforeRequest: FileTransferState
     ) {
         resetFileTransferSessions.remove(sessionId)
+        localDownloadStates.remove(sessionId)
         // URI/provider preparation can take time before the manager emits its
         // first Running state. Publish a local request state immediately so a
         // second tap cannot race into another transfer.
         transferStateOverrides[sessionId] = TransferStateOverride(
             state,
-            managerStateBeforeRequest
+            managerStateBeforeRequest,
+            waitingForManager = true
         )
         publish()
     }
@@ -623,6 +727,7 @@ class TerminalViewModel(private val repository: HostRepository) : ViewModel() {
             onMain {
                 if (transferRequestJobs[sessionId] === job) {
                     transferRequestJobs.remove(sessionId)
+                    publish()
                 }
             }
         }
@@ -640,37 +745,6 @@ class TerminalViewModel(private val repository: HostRepository) : ViewModel() {
                 }
             }
         }.getOrNull()
-    }
-
-    private fun recordPreflightTransferFailure(
-        sessionId: String,
-        direction: FileTransferDirection,
-        remotePath: String,
-        managerStateBeforeRequest: FileTransferState
-    ) {
-        onMain {
-            if (!sessions.containsKey(sessionId)) return@onMain
-            val managerState = managerFileTransferStates[sessionId] ?: FileTransferState.Idle
-            // Manager failures already publish a richer state with byte
-            // progress. Only synthesize a state when URI/provider setup failed
-            // before the request reached the manager.
-            if (managerState is FileTransferState.Failed &&
-                managerState != managerStateBeforeRequest) return@onMain
-            // File-provider messages may include a content URI or local file
-            // name. Keep the durable UI state generic just like manager-side
-            // SFTP failures.
-            transferStateOverrides[sessionId] = TransferStateOverride(
-                state = FileTransferState.Failed(
-                    direction = direction,
-                    remotePath = remotePath,
-                    transferredBytes = 0,
-                    error = "Unable to prepare file transfer",
-                    userMessage = UserMessage(R.string.error_prepare_transfer)
-                ),
-                managerStateAtCreation = managerState
-            )
-            publish()
-        }
     }
 
     private fun remotePath(directory: String, fileName: String): String =
@@ -705,18 +779,20 @@ class TerminalViewModel(private val repository: HostRepository) : ViewModel() {
         if (sessionId in resetFileTransferSessions) {
             FileTransferState.Idle
         } else {
-            transferStateOverrides[sessionId]?.state
+            localDownloadStates[sessionId] ?: transferStateOverrides[sessionId]?.state
                 ?: managerFileTransferStates[sessionId]
                 ?: FileTransferState.Idle
         }
 
     override fun onCleared() {
+        cleared = true
         keepAliveController.detachOwner(keepAliveOwnerToken)
         sessions.keys.forEach(manager::cancelFileTransfer)
         transferRequestJobs.values.forEach { it.cancel() }
         transferRequestJobs.clear()
         resetFileTransferSessions.clear()
         transferStateOverrides.clear()
+        localDownloadStates.clear()
         sessions.values.forEach { it.bridge.close() }
         sessions.clear()
         _uiState.value = TerminalUiState()
@@ -725,7 +801,6 @@ class TerminalViewModel(private val repository: HostRepository) : ViewModel() {
     }
 
     private companion object {
-        const val LOG_TAG = "TerminalViewModel"
         const val SEND_REJECTION_EVENT_INTERVAL_NANOS = 2_000_000_000L
     }
 }

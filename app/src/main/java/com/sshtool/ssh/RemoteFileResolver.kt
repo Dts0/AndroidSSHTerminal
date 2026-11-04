@@ -25,7 +25,7 @@ internal class SftpRemoteFileAccess(private val sftp: ChannelSftp) : RemoteFileA
     override fun realpath(path: String): String = sftp.realpath(path)
 
     override fun attributes(path: String, followLinks: Boolean): RemoteFileAttributes {
-        val attrs = if (followLinks) sftp.stat(path) else sftp.lstat(path)
+        val attrs = if (followLinks) sftp.stat(quoteSftpPath(path)) else sftp.lstat(quoteSftpPath(path))
         return RemoteFileAttributes(
             isDirectory = attrs.isDir,
             isSymbolicLink = attrs.isLink,

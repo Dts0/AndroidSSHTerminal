@@ -136,7 +136,6 @@ class SSHConnectionManagerTest {
                     ByteArrayInputStream("body".toByteArray()),
                     "/home/user",
                     "hello.txt",
-                    overwriteExisting = true,
                     totalBytes = 4
                 )
             }.exceptionOrNull()
@@ -173,7 +172,6 @@ class SSHConnectionManagerTest {
                         ByteArrayInputStream("body".toByteArray()),
                         "/home/user",
                         "hello.txt",
-                        overwriteExisting = true,
                         totalBytes = 4
                     )
                 } catch (_: CancellationException) {
@@ -228,7 +226,6 @@ class SSHConnectionManagerTest {
                         ByteArrayInputStream("body".toByteArray()),
                         "/home/user",
                         "hello.txt",
-                        overwriteExisting = true,
                         totalBytes = 4
                     )
                 } catch (_: CancellationException) {
@@ -280,7 +277,6 @@ class SSHConnectionManagerTest {
                         ByteArrayInputStream("body".toByteArray()),
                         "/home/user",
                         "hello.txt",
-                        overwriteExisting = true,
                         totalBytes = 4
                     )
                 } catch (_: CancellationException) {
@@ -970,7 +966,6 @@ class SSHConnectionManagerTest {
             input: java.io.InputStream,
             remoteDirectory: String,
             fileName: String,
-            overwriteExisting: Boolean,
             totalBytes: Long?,
             onProgress: (Long) -> Unit
         ) {
@@ -979,7 +974,7 @@ class SSHConnectionManagerTest {
                 uploadStarted.complete(Unit)
                 // Model the real SSHConnection's non-suspending remote rename
                 // transaction: coroutine cancellation is recorded, but the
-                // short commit/compensation window still runs to completion.
+                // short final rename window still runs to completion.
                 withContext(NonCancellable) { releaseUpload.await() }
             }
             onProgress(input.readBytes().size.toLong())

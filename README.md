@@ -46,8 +46,20 @@ This project includes:
 - New mappings should use a loopback listen address unless network exposure is intentional. A non-loopback local bind
   can expose the forwarded service to the device's network; remote exposure additionally depends on the server's
   `AllowTcpForwarding` and `GatewayPorts` policy.
-- SFTP channels reuse the authenticated, host-key-verified SSH connection. Files are streamed through Android's Storage
-  Access Framework; the app does not request broad storage access.
+- SFTP channels reuse the authenticated, host-key-verified SSH connection. Local files use Android's Storage Access
+  Framework; the app does not request directory access or broad storage access. Downloads use the system **Save as**
+  picker, including for the public Downloads directory.
+- Uploads never replace existing remote files, directories, or links. Name conflicts offer **Rename** and **Cancel**.
+  Rename suggests the first available `name(N).extension`, starting at 1, and allows editing before checking again.
+- Save as requests use a MIME type inferred from the suggested extension, so Android recognizes the extension
+  separately and inserts a conflict number before it (for example, `report (1).txt`, rather than `report.txt (1)`).
+- Download filenames are controlled by the system Save as picker. It creates a new document and resolves existing
+  names without overwriting them; its numbering format can depend on the provider. The app cannot inspect the parent
+  directory or present its own automatic local name-conflict dialog with this single-file authorization.
+  When the returned save name differs from the suggested name, the app shows the actual name in a notice.
+  Download completion also shows the saved name. This includes names manually edited in the system picker.
+- Uploads use temporary files and a no-replace commit so a concurrently created remote target remains intact.
+  Failed/cancelled downloads remove only the new document created for that request, where the provider permits it.
 - Remote symbolic links can be opened: directory links navigate to the canonical target directory, and file links
   download the target contents using the link name as the suggested local filename. Broken, cyclic, inaccessible,
   and special-file targets report an error. Uploading over a symbolic link remains prohibited.

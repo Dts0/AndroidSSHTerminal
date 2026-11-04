@@ -71,13 +71,9 @@
     <string name="file_transfer_completed">檔案傳輸完成</string>
     <string name="file_transfer_cancelled">檔案傳輸已取消</string>
     <string name="file_transfer_failed">檔案傳輸失敗，請檢查連線、檔案權限與可用空間</string>
-    <string name="file_transfer_overwrite_title">覆寫遠端檔案？</string>
-    <string name="file_transfer_overwrite_message">「%1$s」已存在。繼續上傳將覆寫此檔案。</string>
-    <string name="file_transfer_overwrite">覆寫</string>
     <string name="file_transfer_invalid_name">無法取得有效的檔案名稱</string>
-    <string name="file_transfer_overwrite_check_failed">無法確認遠端檔案是否存在，已取消上傳</string>
     <string name="file_transfer_download_request_expired">下載請求已失效，請重新選擇檔案</string>
-    <string name="file_transfer_incomplete_document_cleanup_failed">無法刪除檔案選擇器建立的空檔案，請手動刪除</string>
+    <string name="file_transfer_incomplete_document_cleanup_failed">無法清理未完成的下載，請檢查目標目錄並手動刪除不完整檔案</string>
     <string name="file_transfer_directory_limited">目錄項目過多，僅顯示前 %1$d 項</string>
     <string name="file_transfer_folder">資料夾</string>
     <string name="file_transfer_symbolic_link">符號連結</string>
@@ -169,8 +165,6 @@
     <string name="error_ssh_disconnected">SSH 連線已中斷</string>
     <string name="error_remote_directory_limit">遠端目錄項目過多（最多 %1$d 項）</string>
     <string name="error_sftp_disconnected">SFTP 連線已中斷</string>
-    <string name="error_remote_exists">遠端目標已存在，需要確認覆寫</string>
-    <string name="error_overwrite_regular_only">僅允許覆寫遠端一般檔案</string>
     <string name="error_read_credentials">無法讀取 SSH 憑證</string>
     <string name="error_save_fingerprint">無法儲存主機指紋</string>
     <string name="error_file_name_required">檔案名稱不可為空</string>
@@ -205,4 +199,11 @@
     <string name="settings_system_unavailable">此裝置無法開啟系統設定。</string>
     <string name="keep_alive_channel">SSH 保活</string>
     <string name="keep_alive_disable">關閉保活</string>
+    <string name="file_transfer_conflict_title">檔案已存在</string>
+    <string name="file_transfer_conflict_message">「%1$s」已存在。請選擇重新命名或取消。</string>
+    <string name="file_transfer_rename">重新命名</string>
+    <string name="file_transfer_filename">檔案名稱</string>
+    <string name="file_transfer_save_name">繼續</string>
+    <string name="file_transfer_download_name_changed">儲存檔案名稱已調整為：%1$s</string>
+    <string name="file_transfer_download_completed_filename">下載完成：%1$s</string>
 </resources>

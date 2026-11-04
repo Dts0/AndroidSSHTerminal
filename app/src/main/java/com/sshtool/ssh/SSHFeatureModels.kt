@@ -59,7 +59,9 @@ sealed interface FileTransferState {
         val direction: FileTransferDirection,
         val remotePath: String,
         val transferredBytes: Long,
-        val totalBytes: Long? = null
+        val totalBytes: Long? = null,
+        /** Actual local display name returned by the document provider for downloads. */
+        val localFileName: String? = null
     ) : FileTransferState
 
     data class Failed(

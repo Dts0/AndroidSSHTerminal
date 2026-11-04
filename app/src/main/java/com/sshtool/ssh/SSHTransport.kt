@@ -49,11 +49,13 @@ internal interface SSHTransport {
     suspend fun resolveRemoteEntry(path: String): RemoteFileEntry =
         throw UserStateException(UserMessage(R.string.error_sftp_unsupported))
 
+    suspend fun inspectUploadTarget(directory: String, name: String): RemoteFileEntry? =
+        throw UserStateException(UserMessage(R.string.error_sftp_unsupported))
+
     suspend fun uploadFile(
         input: InputStream,
         remoteDirectory: String,
         fileName: String,
-        overwriteExisting: Boolean,
         totalBytes: Long?,
         onProgress: (Long) -> Unit
     ): Unit = throw UserStateException(UserMessage(R.string.error_sftp_unsupported))

@@ -1,9 +1,6 @@
 package com.sshtool.ui.filetransfer
 
-import android.net.Uri
 import android.os.Bundle
-import android.provider.DocumentsContract
-import android.provider.OpenableColumns
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -11,6 +8,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
+import androidx.core.widget.doAfterTextChanged
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
@@ -22,6 +20,7 @@ import androidx.navigation.fragment.navArgs
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.button.MaterialButton
 import com.sshtool.R
+import com.sshtool.databinding.DialogTransferRenameBinding
 import com.sshtool.databinding.FragmentFileTransferBinding
 import com.sshtool.ssh.FileTransferDirection
 import com.sshtool.ssh.FileTransferState
@@ -33,11 +32,9 @@ import com.sshtool.util.UserMessage
 import com.sshtool.util.UserMessageCarrier
 import com.sshtool.util.resolveMessage
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** Browses and transfers files through the already authenticated terminal session. */
 class FileTransferFragment : Fragment() {
@@ -57,53 +54,37 @@ class FileTransferFragment : Fragment() {
     private var directoryJob: Job? = null
     private var entryOpenJob: Job? = null
     private var entryOpenGeneration = 0L
-    private var uploadCheckJob: Job? = null
+    private var promptToken: String? = null
     private var pendingDownloadToken: String? = null
-    private var overwriteDialog: AlertDialog? = null
+    private var transferDialog: AlertDialog? = null
     private var isConnected = false
     private var isTransferRunning = false
-    private var isTransferRequestPending = false
     private var lastTransferState: FileTransferState? = null
     private var isLeavingFileTransfer = false
 
     private val chooseUpload = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) prepareUpload(uri)
+        if (uri != null && canStartTransfer()) viewModel.uploadFile(args.sessionId, uri, currentPath)
     }
 
     private val chooseDownloadDestination = registerForActivityResult(
-        ActivityResultContracts.CreateDocument("application/octet-stream")
+        CreateDownloadDocument()
     ) { destination ->
         val token = pendingDownloadToken.also { pendingDownloadToken = null }
         val entry = pickerState.consumeDownload(args.sessionId, token)
         when {
             destination == null -> Unit
             entry == null -> {
-                // ACTION_CREATE_DOCUMENT always creates a new document rather
-                // than overwriting an existing one. Do not leave that new,
-                // empty document behind when Android had to recreate us while
-                // the system picker was open.
-                discardCreatedDownload(destination)
+                viewModel.discardCreatedDownload(destination)
                 showToast(R.string.file_transfer_download_request_expired)
             }
-            !canStartTransfer() -> discardCreatedDownload(destination)
-            else -> {
-                markTransferRequestPending()
-                viewModel.downloadFile(
-                    args.sessionId,
-                    entry.path,
-                    destination,
-                    entry.size.takeIf { it >= 0 }
-                )
-            }
+            canStartTransfer() -> viewModel.downloadFile(args.sessionId, entry, destination)
+            else -> viewModel.discardCreatedDownload(destination)
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         currentPath = pickerState.currentPath(args.sessionId) ?: "."
-        isTransferRequestPending = savedInstanceState?.getBoolean(
-            STATE_TRANSFER_REQUEST_PENDING
-        ) ?: false
         pendingDownloadToken = savedInstanceState?.getString(STATE_PENDING_DOWNLOAD_TOKEN)
     }
 
@@ -124,7 +105,6 @@ class FileTransferFragment : Fragment() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        outState.putBoolean(STATE_TRANSFER_REQUEST_PENDING, isTransferRequestPending)
         // The raw entry remains only in the activity ViewModel; this token is
         // harmless if Android restores it after the process was killed.
         outState.putString(STATE_PENDING_DOWNLOAD_TOKEN, pendingDownloadToken)
@@ -144,7 +124,6 @@ class FileTransferFragment : Fragment() {
             if (canStartTransfer()) chooseUpload.launch(arrayOf("*/*"))
         }
         btnCancelTransfer.setOnClickListener {
-            isTransferRequestPending = false
             viewModel.cancelFileTransfer(args.sessionId)
             currentTransferState()?.let(::renderTransferState)
             updateActions()
@@ -155,6 +134,9 @@ class FileTransferFragment : Fragment() {
     private fun observeSession() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    viewModel.transferPrompts.collectLatest { renderTransferPrompt(it[args.sessionId]) }
+                }
                 viewModel.uiState.collectLatest { state ->
                     val session = state.sessions.firstOrNull { it.sessionId == args.sessionId }
                     if (session == null) {
@@ -173,7 +155,6 @@ class FileTransferFragment : Fragment() {
                     val wasConnected = isConnected
                     isConnected = session.connectionState is SSHConnectionState.Connected
                     if (!isConnected) {
-                        isTransferRequestPending = false
                         cancelEntryOpen()
                     }
                     renderTransferState(session.fileTransferState)
@@ -284,86 +265,49 @@ class FileTransferFragment : Fragment() {
         if (!canStartTransfer()) return
         pickerState.discardDownload(args.sessionId, pendingDownloadToken)
         pendingDownloadToken = pickerState.registerDownload(args.sessionId, entry)
-        chooseDownloadDestination.launch(safeSuggestedName(entry.name))
+        chooseDownloadDestination.launch(entry.name.toSafeDocumentName())
     }
 
-    private fun prepareUpload(uri: Uri) {
-        if (!canStartTransfer()) return
-        val displayName = queryDisplayName(uri)
-        if (!isValidRemoteFileName(displayName)) {
-            showToast(R.string.file_transfer_invalid_name)
-            return
+    private fun renderTransferPrompt(prompt: TransferPrompt?) {
+        if (prompt?.token == promptToken) return
+        transferDialog?.dismiss()
+        transferDialog = null
+        promptToken = prompt?.token
+        if (prompt == null) return
+        fun answer(choice: TransferChoice, name: String = "") {
+            viewModel.answerTransferPrompt(args.sessionId, prompt.token, TransferAnswer(choice, name))
         }
-        // Re-read the directory immediately before upload. The on-screen list
-        // may be deliberately truncated or stale, but overwriting always needs
-        // an explicit confirmation.
-        val targetDirectory = currentPath
-        uploadCheckJob?.cancel()
-        uploadCheckJob = viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                val listing = viewModel.listRemoteDirectory(args.sessionId, targetDirectory)
-                val existing = listing.entries.firstOrNull { it.name == displayName }
-                when {
-                    existing == null -> startUpload(
-                        uri,
-                        listing.path,
-                        displayName,
-                        overwriteExisting = false
-                    )
-                    existing.isDirectory || existing.isSymbolicLink ->
-                        showToast(R.string.file_transfer_invalid_name)
-                    else -> AlertDialog.Builder(requireContext())
-                        .setTitle(R.string.file_transfer_overwrite_title)
-                        .setMessage(getString(
-                            R.string.file_transfer_overwrite_message,
-                            displayName.escapeRemoteText()
-                        ))
-                        .setNegativeButton(R.string.cancel, null)
-                        .setPositiveButton(R.string.file_transfer_overwrite) { _, _ ->
-                            startUpload(
-                                uri,
-                                listing.path,
-                                displayName,
-                                overwriteExisting = true
-                            )
-                        }
-                        .create()
-                        .also { dialog ->
-                            overwriteDialog?.dismiss()
-                            overwriteDialog = dialog
-                            dialog.setOnDismissListener {
-                                if (overwriteDialog === dialog) overwriteDialog = null
-                            }
-                            dialog.show()
-                        }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                Toast.makeText(
-                    requireContext(),
-                    R.string.file_transfer_overwrite_check_failed,
-                    Toast.LENGTH_LONG
-                ).show()
+        val builder = AlertDialog.Builder(requireContext())
+            .setNegativeButton(R.string.cancel) { _, _ -> answer(TransferChoice.CANCEL) }
+            .setOnCancelListener { answer(TransferChoice.CANCEL) }
+        when (prompt.kind) {
+            TransferPromptKind.CONFLICT -> {
+                builder.setTitle(R.string.file_transfer_conflict_title)
+                    .setMessage(getString(R.string.file_transfer_conflict_message, prompt.name.escapeRemoteText()))
+                    .setPositiveButton(R.string.file_transfer_rename) { _, _ -> answer(TransferChoice.RENAME) }
+                transferDialog = builder.create().also { it.show() }
             }
-        }
-    }
-
-    private fun startUpload(
-        uri: Uri,
-        remoteDirectory: String,
-        displayName: String,
-        overwriteExisting: Boolean
-    ) {
-        if (canStartTransfer()) {
-            markTransferRequestPending()
-            viewModel.uploadFile(
-                args.sessionId,
-                uri,
-                remoteDirectory,
-                displayName,
-                overwriteExisting
-            )
+            TransferPromptKind.RENAME -> {
+                val rename = DialogTransferRenameBinding.inflate(layoutInflater)
+                rename.nameInput.setText(prompt.input)
+                // Select the stem so typing a new name can preserve the extension.
+                val dot = prompt.input.lastIndexOf('.').takeIf { it > 0 } ?: prompt.input.length
+                rename.nameInput.setSelection(0, dot)
+                if (prompt.invalidName) rename.nameLayout.error = getString(R.string.file_transfer_invalid_name)
+                rename.nameInput.doAfterTextChanged {
+                    viewModel.updateTransferNameInput(args.sessionId, prompt.token, it?.toString().orEmpty())
+                }
+                builder.setTitle(R.string.file_transfer_rename)
+                    .setView(rename.root)
+                    .setPositiveButton(R.string.file_transfer_save_name) { _, _ ->
+                        answer(TransferChoice.RENAME, rename.nameInput.text?.toString().orEmpty())
+                    }
+                transferDialog = builder.create().also { dialog ->
+                    rename.nameInput.requestFocus()
+                    dialog.show()
+                    dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+                }
+            }
         }
     }
 
@@ -418,22 +362,8 @@ class FileTransferFragment : Fragment() {
     private fun renderTransferState(state: FileTransferState) {
         val b = _binding ?: return
         val previous = lastTransferState
-        if (state is FileTransferState.Running ||
-            state is FileTransferState.Failed ||
-            state is FileTransferState.Cancelled ||
-            (state is FileTransferState.Completed && state != previous)) {
-            isTransferRequestPending = false
-        }
         lastTransferState = state
         isTransferRunning = state is FileTransferState.Running
-        if (isTransferRequestPending && state is FileTransferState.Idle) {
-            b.transferCard.isVisible = true
-            b.btnCancelTransfer.isVisible = true
-            b.tvTransferStatus.setText(R.string.file_transfer_preparing)
-            b.transferProgress.isIndeterminate = true
-            b.tvTransferProgress.text = ""
-            return
-        }
         b.transferCard.isVisible = state !is FileTransferState.Idle
         b.btnCancelTransfer.isVisible = isTransferRunning
 
@@ -444,7 +374,10 @@ class FileTransferFragment : Fragment() {
                 renderProgress(state.transferredBytes, state.totalBytes)
             }
             is FileTransferState.Completed -> {
-                b.tvTransferStatus.setText(R.string.file_transfer_completed)
+                b.tvTransferStatus.text = if (state.direction == FileTransferDirection.DOWNLOAD &&
+                    state.localFileName != null) {
+                    getString(R.string.file_transfer_download_completed_filename, state.localFileName.escapeRemoteText())
+                } else getString(R.string.file_transfer_completed)
                 renderProgress(
                     state.transferredBytes,
                     state.totalBytes ?: state.transferredBytes,
@@ -457,7 +390,8 @@ class FileTransferFragment : Fragment() {
             }
             is FileTransferState.Failed -> {
                 // Failure strings can contain remote paths or provider URIs.
-                b.tvTransferStatus.setText(R.string.file_transfer_failed)
+                b.tvTransferStatus.text = requireContext().resolveMessage(
+                    state.userMessage ?: UserMessage(R.string.file_transfer_failed))
                 renderProgress(state.transferredBytes, state.totalBytes, terminalState = true)
             }
             is FileTransferState.Cancelled -> {
@@ -510,7 +444,7 @@ class FileTransferFragment : Fragment() {
 
     private fun updateActions() {
         val b = _binding ?: return
-        b.btnUpload.isEnabled = isConnected && !isTransferRunning && !isTransferRequestPending
+        b.btnUpload.isEnabled = isConnected && !isTransferRunning && !viewModel.hasPendingFileTransfer(args.sessionId)
         b.btnRefresh.isEnabled = isConnected
         b.btnParentDirectory.isEnabled = isConnected && currentPath != "/"
         b.fileList.alpha = if (isConnected) 1f else 0.55f
@@ -522,79 +456,17 @@ class FileTransferFragment : Fragment() {
             showToast(R.string.file_transfer_connection_required)
             return false
         }
-        if (isTransferRequestPending || session.fileTransferState is FileTransferState.Running) {
+        if (session.fileTransferState is FileTransferState.Running || viewModel.hasPendingFileTransfer(args.sessionId)) {
             showToast(R.string.file_transfer_in_progress)
             return false
         }
         return true
     }
 
-    private fun markTransferRequestPending() {
-        isTransferRequestPending = true
-        val b = _binding ?: return
-        b.transferCard.isVisible = true
-        b.tvTransferStatus.setText(R.string.file_transfer_preparing)
-        b.transferProgress.isIndeterminate = true
-        b.tvTransferProgress.text = ""
-        b.btnCancelTransfer.isVisible = true
-        updateActions()
-    }
-
     private fun currentSession() = viewModel.uiState.value.sessions
         .firstOrNull { it.sessionId == args.sessionId }
 
     private fun currentTransferState(): FileTransferState? = currentSession()?.fileTransferState
-
-    private fun queryDisplayName(uri: Uri): String {
-        return runCatching {
-            requireContext().contentResolver.query(
-                uri,
-                arrayOf(OpenableColumns.DISPLAY_NAME),
-                null,
-                null,
-                null
-            )?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))
-                } else null
-            }
-        }.getOrNull()?.takeIf(String::isNotBlank)
-            ?: uri.lastPathSegment?.substringAfterLast('/').orEmpty()
-    }
-
-    private fun safeSuggestedName(name: String): String {
-        return name.toSafeDocumentName()
-    }
-
-    private fun isValidRemoteFileName(name: String): Boolean =
-        name.isNotBlank() && name != "." && name != ".." &&
-            '/' !in name && !name.hasUnsafeRemoteDisplayCodePoint()
-
-    /** Remove the unfilled document created by ACTION_CREATE_DOCUMENT. */
-    private fun discardCreatedDownload(destination: Uri) {
-        val activity = requireActivity()
-        val applicationContext = activity.applicationContext
-        val resolver = applicationContext.contentResolver
-        activity.lifecycleScope.launch(Dispatchers.IO) {
-            var removed = runCatching {
-                DocumentsContract.deleteDocument(resolver, destination)
-            }.getOrDefault(false)
-            if (!removed) {
-                removed = runCatching {
-                    resolver.delete(destination, null, null) > 0
-                }.getOrDefault(false)
-            }
-            if (!removed) {
-                withContext(Dispatchers.Main.immediate) {
-                    Toast.makeText(
-                        applicationContext,
-                        R.string.file_transfer_incomplete_document_cleanup_failed,
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-        }
-    }
 
     private fun parentOf(path: String): String = when {
         path == "/" -> "/"
@@ -638,10 +510,9 @@ class FileTransferFragment : Fragment() {
         cancelEntryOpen()
         directoryJob?.cancel()
         directoryJob = null
-        uploadCheckJob?.cancel()
-        uploadCheckJob = null
-        overwriteDialog?.dismiss()
-        overwriteDialog = null
+        promptToken = null
+        transferDialog?.dismiss()
+        transferDialog = null
         binding.fileList.adapter = null
         _binding = null
         super.onDestroyView()
@@ -660,7 +531,6 @@ class FileTransferFragment : Fragment() {
 
     private companion object {
         const val STATE_PENDING_DOWNLOAD_TOKEN = "pending_download_token"
-        const val STATE_TRANSFER_REQUEST_PENDING = "transfer_request_pending"
         const val MAX_DIRECTORY_ENTRIES = 2_000
         const val PROGRESS_MAX = 10_000
     }

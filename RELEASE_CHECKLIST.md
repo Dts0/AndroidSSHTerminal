@@ -35,17 +35,24 @@
 - [ ] Remote home, parent navigation, refresh, Unicode names, spaces, and empty directories work
 - [ ] Zero-byte, large, and Unicode-named files upload and download through the system picker
 - [ ] Uploaded and downloaded files match the source SHA-256 digest
-- [ ] Existing destinations require overwrite confirmation; declining leaves the destination unchanged
+- [ ] Download Save as works directly in public Downloads without directory or all-files authorization
+- [ ] Upload conflicts offer only Rename and Cancel; cancelled requests leave all existing destinations untouched
+- [ ] Upload rename suggests the smallest free `name(N).extension`; hidden/no-extension names and edited-name conflicts work
+- [ ] Download name collisions are handled by the system picker without replacing an existing file; users can edit the save name
+- [ ] Download duplicates retain their extension at the end (`report (1).txt`, never `report.txt (1)`); check PDF, ZIP, APK, uppercase extensions, and unknown extensions
+- [ ] System-renamed/manual save names appear in a notice and completion status; unavailable name metadata does not block downloading
+- [ ] Literal `*`, `?`, and backslashes in remote names/directories never match or modify neighboring files
+- [ ] Concurrent target creation during upload requires another name and leaves the concurrent file unchanged
 - [ ] Cancel, permission denial, disk-full/provider error, and SSH disconnect close streams and SFTP channels
-- [ ] Failed/cancelled transfers clean up temporary or partial files where the provider/server permits it
+- [ ] Failed/cancelled transfers clean only owned temporary uploads/new download documents; local cleanup failures are reported
 - [ ] Leaving the transfer screen preserves progress; cancelling or disconnecting never interrupts terminal input by itself
 - [ ] On a real device, returning from the document picker after Activity/Fragment recreation resumes the intended request
-- [ ] On a real device, process recreation expires a lost picker request safely and removes a newly created empty download
+- [ ] On a real device, rotation preserves upload conflict/rename input; an expired Save as result removes only its new empty document
 - [ ] Disconnect during upload and download, reconnect, then verify the transfer state is not stuck and a new transfer completes
 
 - [ ] File and directory symlinks, relative/chained targets, and canonical breadcrumbs work against a real SFTP server
 - [ ] Broken/cyclic/inaccessible links and links to devices/FIFOs fail safely without breaking the directory listing
-- [ ] Link downloads use target metadata and alias names; uploads still refuse to overwrite symbolic links
+- [ ] Link downloads use target metadata and alias names; uploads never replace an existing file, directory, or symbolic link
 
 ## Background keep-alive
 

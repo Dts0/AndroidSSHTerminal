@@ -143,8 +143,6 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:ellipsize="middle"
-                    android:maxLines="1"
                     android:textColor="?attr/colorOnSurface"
                     android:textStyle="bold"
                     tools:text="正在下载 example.tar.gz" />
