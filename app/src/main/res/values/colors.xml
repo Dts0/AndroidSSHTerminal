@@ -28,22 +28,22 @@
     <color name="badge_link_bg">#EDE9FE</color>
     <color name="badge_link_tint">#7C3AED</color>
 
-    <!-- Terminal Chrome (Light) -->
-    <color name="terminal_chrome_bg">#F8FAFC</color>
-    <color name="terminal_divider">#E2E8F0</color>
-    <color name="terminal_accent">#0284C7</color>
-    <color name="terminal_tab_unselected">#64748B</color>
-    <color name="terminal_tab_selected">#0F172A</color>
-    <color name="terminal_tab_ripple">#260284C7</color>
-    <color name="terminal_key_bg">#FFFFFF</color>
-    <color name="terminal_key_stroke">#CBD5E1</color>
-    <color name="terminal_key_pressed_bg">#E0F2FE</color>
-    <color name="terminal_key_selected_bg">#0284C7</color>
-    <color name="terminal_key_selected_stroke">#0369A1</color>
-    <color name="terminal_key_disabled_bg">#F1F5F9</color>
-    <color name="terminal_key_disabled_stroke">#E2E8F0</color>
-    <color name="terminal_key_ripple">#330284C7</color>
-    <color name="terminal_key_text_normal">#0F172A</color>
-    <color name="terminal_key_text_disabled">#94A3B8</color>
-    <color name="terminal_key_text_selected">#FFFFFF</color>
+    <!-- Terminal Chrome (Light — matches outer ocean-blue toolbar) -->
+    <color name="terminal_chrome_bg">#0284C7</color>
+    <color name="terminal_divider">#0369A1</color>
+    <color name="terminal_accent">#FFFFFF</color>
+    <color name="terminal_tab_unselected">#BAE6FD</color>
+    <color name="terminal_tab_selected">#FFFFFF</color>
+    <color name="terminal_tab_ripple">#33FFFFFF</color>
+    <color name="terminal_key_bg">#0369A1</color>
+    <color name="terminal_key_stroke">#38BDF8</color>
+    <color name="terminal_key_pressed_bg">#075985</color>
+    <color name="terminal_key_selected_bg">#E0F2FE</color>
+    <color name="terminal_key_selected_stroke">#FFFFFF</color>
+    <color name="terminal_key_disabled_bg">#0277B5</color>
+    <color name="terminal_key_disabled_stroke">#0369A1</color>
+    <color name="terminal_key_ripple">#40FFFFFF</color>
+    <color name="terminal_key_text_normal">#FFFFFF</color>
+    <color name="terminal_key_text_disabled">#7DD3FC</color>
+    <color name="terminal_key_text_selected">#0369A1</color>
 </resources>
