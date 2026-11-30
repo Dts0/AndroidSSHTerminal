@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SSH 終端</string>
+    <string name="app_name">SSH Go</string>
     <string name="host_list_empty">尚無主機\n點選右下角 + 新增</string>
     <string name="add_host">新增主機</string>
     <string name="edit_host">編輯主機</string>

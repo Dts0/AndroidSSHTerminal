@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SSH终端</string>
+    <string name="app_name">SSH Go</string>
     <string name="host_list_empty">暂无主机\n点击右下角 + 添加</string>
     <string name="add_host">添加主机</string>
     <string name="edit_host">编辑主机</string>

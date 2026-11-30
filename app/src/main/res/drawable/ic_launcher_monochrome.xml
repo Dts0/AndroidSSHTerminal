@@ -4,18 +4,24 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Crisp >_ terminal prompt centered in the 66dp safe zone for Android 13+ themed icons -->
+    <!-- Minimalist smartphone frame + >_ prompt centered inside the 66dp safe zone -->
     <path
         android:fillColor="#00000000"
-        android:pathData="M34,39 L49,54 L34,69"
-        android:strokeWidth="7.5"
+        android:pathData="M41,25 H67 A5,5 0 0 1 72,30 V78 A5,5 0 0 1 67,83 H41 A5,5 0 0 1 36,78 V30 A5,5 0 0 1 41,25 Z"
+        android:strokeWidth="3.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M45,46 L52.5,53.5 L45,61"
+        android:strokeWidth="4.2"
         android:strokeColor="#FFFFFFFF"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
     <path
         android:fillColor="#00000000"
-        android:pathData="M56,69 L75,69"
-        android:strokeWidth="7.5"
+        android:pathData="M56,61 L64,61"
+        android:strokeWidth="4.2"
         android:strokeColor="#FFFFFFFF"
         android:strokeLineCap="round" />
 </vector>

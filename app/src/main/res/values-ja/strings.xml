@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SSH ターミナル</string>
+    <string name="app_name">SSH Go</string>
     <string name="host_list_empty">ホストがありません\n右下の + から追加してください</string>
     <string name="add_host">ホストを追加</string>
     <string name="edit_host">ホストを編集</string>
