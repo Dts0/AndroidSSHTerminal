@@ -4,11 +4,12 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/colorSurface">
+    android:background="@color/surface">
 
     <com.google.android.material.appbar.AppBarLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="wrap_content"
+        app:elevation="2dp">
 
         <FrameLayout
             android:layout_width="match_parent"
@@ -18,22 +19,22 @@
                 android:id="@+id/toolbar"
                 android:layout_width="match_parent"
                 android:layout_height="?attr/actionBarSize"
+                android:background="@color/toolbar_background"
                 app:title="@string/app_name"
-                app:titleTextColor="?attr/colorOnPrimary"
-                android:background="?attr/colorPrimary" />
+                app:titleTextColor="@color/toolbar_on_background" />
 
             <androidx.appcompat.widget.AppCompatImageButton
                 android:id="@+id/btn_more"
                 android:layout_width="48dp"
                 android:layout_height="match_parent"
                 android:layout_gravity="end"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="@string/main_menu_desc"
+                android:focusable="true"
                 android:padding="12dp"
                 android:src="@drawable/ic_more_vert"
-                app:tint="?attr/colorOnPrimary"
-                android:clickable="true"
-                android:focusable="true"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/main_menu_desc" />
+                app:tint="@color/toolbar_on_background" />
 
         </FrameLayout>
 
@@ -44,7 +45,8 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipToPadding="false"
-        android:paddingBottom="88dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="96dp"
         app:layout_behavior="@string/appbar_scrolling_view_behavior"
         tools:listitem="@layout/item_host" />
 
@@ -55,23 +57,33 @@
         android:layout_gravity="center"
         android:gravity="center"
         android:orientation="vertical"
+        android:paddingHorizontal="32dp"
         android:visibility="gone"
         tools:visibility="visible">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/empty_state_emoji"
-            android:textSize="64sp" />
+        <FrameLayout
+            android:layout_width="84dp"
+            android:layout_height="84dp"
+            android:background="@drawable/bg_icon_badge">
+
+            <ImageView
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                app:srcCompat="@drawable/ic_terminal"
+                app:tint="@color/badge_icon_tint" />
+        </FrameLayout>
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="20dp"
+            android:lineSpacingMultiplier="1.3"
             android:text="@string/host_list_empty"
             android:textAlignment="center"
-            android:textColor="?attr/colorOnSurfaceVariant"
-            android:textSize="16sp" />
+            android:textColor="@color/on_surface_variant"
+            android:textSize="15sp" />
 
     </LinearLayout>
 
@@ -80,9 +92,11 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
-        android:layout_margin="16dp"
+        android:layout_margin="20dp"
         android:contentDescription="@string/add_host_desc"
-        android:src="@android:drawable/ic_input_add"
-        app:tint="@android:color/white" />
+        app:backgroundTint="@color/primary"
+        app:elevation="4dp"
+        app:srcCompat="@drawable/ic_add"
+        app:tint="@color/on_primary" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

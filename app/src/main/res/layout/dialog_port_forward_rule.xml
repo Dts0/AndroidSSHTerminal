@@ -11,16 +11,17 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingStart="24dp"
-        android:paddingTop="8dp"
+        android:paddingTop="10dp"
         android:paddingEnd="24dp"
-        android:paddingBottom="4dp">
+        android:paddingBottom="6dp">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
             android:text="@string/port_forward_direction"
-            android:textAppearance="@style/TextAppearance.MaterialComponents.Body2"
-            android:textColor="?attr/colorOnSurfaceVariant" />
+            android:textColor="@color/on_surface_variant"
+            android:textSize="13sp" />
 
         <com.google.android.material.button.MaterialButtonToggleGroup
             android:id="@+id/toggle_direction"
@@ -36,7 +37,8 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="@string/port_forward_local" />
+                android:text="@string/port_forward_local"
+                android:textAllCaps="false" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_remote_forward"
@@ -44,7 +46,8 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="@string/port_forward_remote" />
+                android:text="@string/port_forward_remote"
+                android:textAllCaps="false" />
 
         </com.google.android.material.button.MaterialButtonToggleGroup>
 
@@ -53,8 +56,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:textAppearance="@style/TextAppearance.MaterialComponents.Caption"
-            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textColor="@color/on_surface_variant"
+            android:textSize="12sp"
             tools:text="Android 端监听，通过 SSH 服务器访问目标。" />
 
         <com.google.android.material.textfield.TextInputLayout
@@ -64,6 +67,10 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:hint="@string/port_forward_bind_address"
+            app:boxCornerRadiusBottomEnd="12dp"
+            app:boxCornerRadiusBottomStart="12dp"
+            app:boxCornerRadiusTopEnd="12dp"
+            app:boxCornerRadiusTopStart="12dp"
             app:helperText="@string/port_forward_bind_address_hint">
 
             <com.google.android.material.textfield.TextInputEditText
@@ -81,8 +88,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:text="@string/port_forward_bind_warning"
-            android:textAppearance="@style/TextAppearance.MaterialComponents.Caption"
-            android:textColor="?attr/colorError"
+            android:textColor="@color/error"
+            android:textSize="12sp"
             android:visibility="gone"
             tools:visibility="visible" />
 
@@ -92,7 +99,11 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:hint="@string/port_forward_listen_port">
+            android:hint="@string/port_forward_listen_port"
+            app:boxCornerRadiusBottomEnd="12dp"
+            app:boxCornerRadiusBottomStart="12dp"
+            app:boxCornerRadiusTopEnd="12dp"
+            app:boxCornerRadiusTopStart="12dp">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/et_listen_port"
@@ -109,7 +120,11 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:hint="@string/port_forward_target_host">
+            android:hint="@string/port_forward_target_host"
+            app:boxCornerRadiusBottomEnd="12dp"
+            app:boxCornerRadiusBottomStart="12dp"
+            app:boxCornerRadiusTopEnd="12dp"
+            app:boxCornerRadiusTopStart="12dp">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/et_target_host"
@@ -126,7 +141,11 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:hint="@string/port_forward_target_port">
+            android:hint="@string/port_forward_target_port"
+            app:boxCornerRadiusBottomEnd="12dp"
+            app:boxCornerRadiusBottomStart="12dp"
+            app:boxCornerRadiusTopEnd="12dp"
+            app:boxCornerRadiusTopStart="12dp">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/et_target_port"
@@ -141,7 +160,7 @@
             android:id="@+id/switch_enabled"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="10dp"
             android:checked="true"
             android:minHeight="48dp"
             android:text="@string/port_forward_start_on_connect" />

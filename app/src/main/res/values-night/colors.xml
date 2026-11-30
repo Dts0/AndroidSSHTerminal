@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Modern Slate & Ocean Blue Palette (Dark) -->
+    <color name="primary">#38BDF8</color>
+    <color name="primary_dark">#0284C7</color>
+    <color name="primary_container">#0C4A6E</color>
+    <color name="on_primary">#082F49</color>
+    <color name="on_primary_container">#BAE6FD</color>
+    <color name="secondary">#2DD4BF</color>
+    <color name="on_secondary">#042F2E</color>
+
+    <color name="surface">#0B1120</color>
+    <color name="card_surface">#151F32</color>
+    <color name="card_stroke">#24324A</color>
+    <color name="divider">#1E293B</color>
+    <color name="on_surface">#F1F5F9</color>
+    <color name="on_surface_variant">#94A3B8</color>
+    <color name="error">#F87171</color>
+
+    <color name="toolbar_background">#111827</color>
+    <color name="toolbar_on_background">#F8FAFC</color>
+    <color name="status_bar_color">#0B1120</color>
+
+    <color name="badge_icon_bg">#0C4A6E</color>
+    <color name="badge_icon_tint">#38BDF8</color>
+    <color name="badge_folder_bg">#451A03</color>
+    <color name="badge_folder_tint">#FBBF24</color>
+    <color name="badge_link_bg">#2E1065</color>
+    <color name="badge_link_tint">#C084FC</color>
+</resources>

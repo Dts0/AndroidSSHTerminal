@@ -4,38 +4,43 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?android:colorBackground">
+    android:background="@color/surface">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
         android:layout_width="0dp"
         android:layout_height="?attr/actionBarSize"
+        android:background="@color/toolbar_background"
+        android:elevation="2dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         app:navigationIcon="@drawable/ic_back"
-        app:title="@string/file_transfer_title" />
+        app:navigationIconTint="@color/toolbar_on_background"
+        app:title="@string/file_transfer_title"
+        app:titleTextColor="@color/toolbar_on_background" />
 
     <LinearLayout
         android:id="@+id/path_bar"
         android:layout_width="0dp"
         android:layout_height="48dp"
-        android:background="?attr/colorSurface"
+        android:background="@color/card_surface"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="4dp"
+        android:paddingHorizontal="6dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/toolbar">
 
         <ImageButton
             android:id="@+id/btn_parent_directory"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/file_transfer_parent_directory"
-            android:src="@android:drawable/ic_menu_revert"
-            app:tint="?attr/colorOnSurface" />
+            android:padding="8dp"
+            app:srcCompat="@drawable/ic_arrow_upward"
+            app:tint="@color/on_surface" />
 
         <HorizontalScrollView
             android:id="@+id/path_scroller"
@@ -57,13 +62,23 @@
 
         <ImageButton
             android:id="@+id/btn_refresh"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/file_transfer_refresh"
-            android:src="@android:drawable/ic_popup_sync"
-            app:tint="?attr/colorOnSurface" />
+            android:padding="8dp"
+            app:srcCompat="@drawable/ic_refresh"
+            app:tint="@color/on_surface" />
     </LinearLayout>
+
+    <View
+        android:id="@+id/path_divider"
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:background="@color/divider"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/path_bar" />
 
     <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
         android:id="@+id/swipe_refresh"
@@ -72,7 +87,7 @@
         app:layout_constraintBottom_toTopOf="@id/transfer_card"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/path_bar">
+        app:layout_constraintTop_toBottomOf="@id/path_divider">
 
         <FrameLayout
             android:layout_width="match_parent"
@@ -83,7 +98,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
-                android:paddingBottom="8dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="10dp"
                 tools:listitem="@layout/item_remote_file" />
 
             <ProgressBar
@@ -103,8 +119,8 @@
                 android:gravity="center"
                 android:padding="24dp"
                 android:text="@string/file_transfer_empty"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:textSize="16sp"
+                android:textColor="@color/on_surface_variant"
+                android:textSize="15sp"
                 android:visibility="gone"
                 tools:visibility="visible" />
         </FrameLayout>
@@ -114,13 +130,17 @@
         android:id="@+id/transfer_card"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="12dp"
-        android:layout_marginBottom="8dp"
+        android:layout_marginHorizontal="14dp"
+        android:layout_marginBottom="10dp"
         android:visibility="gone"
+        app:cardBackgroundColor="@color/card_surface"
+        app:cardCornerRadius="14dp"
         app:cardElevation="2dp"
         app:layout_constraintBottom_toTopOf="@id/btn_upload"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
+        app:strokeColor="@color/card_stroke"
+        app:strokeWidth="1dp"
         tools:visibility="visible">
 
         <LinearLayout
@@ -130,7 +150,7 @@
             android:paddingStart="16dp"
             android:paddingTop="12dp"
             android:paddingEnd="8dp"
-            android:paddingBottom="8dp">
+            android:paddingBottom="12dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -143,31 +163,35 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textStyle="bold"
-                    tools:text="正在下载 example.tar.gz" />
+                    android:fontFamily="sans-serif-medium"
+                    android:textColor="@color/on_surface"
+                    android:textSize="14sp"
+                    tools:text="Downloading example.tar.gz" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_cancel_transfer"
                     style="@style/Widget.MaterialComponents.Button.TextButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="40dp"
-                    android:text="@string/file_transfer_cancel" />
+                    android:layout_height="38dp"
+                    android:text="@string/file_transfer_cancel"
+                    android:textAllCaps="false"
+                    android:textColor="@color/error" />
             </LinearLayout>
 
             <com.google.android.material.progressindicator.LinearProgressIndicator
                 android:id="@+id/transfer_progress"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:indeterminate="true" />
+                android:layout_marginTop="6dp"
+                android:indeterminate="true"
+                app:trackCornerRadius="4dp" />
 
             <TextView
                 android:id="@+id/tv_transfer_progress"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:textColor="?attr/colorOnSurfaceVariant"
+                android:layout_marginTop="6dp"
+                android:textColor="@color/on_surface_variant"
                 android:textSize="12sp"
                 tools:text="4.2 MB / 12.8 MB" />
         </LinearLayout>
@@ -176,11 +200,16 @@
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btn_upload"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="12dp"
-        android:layout_marginBottom="12dp"
+        android:layout_height="52dp"
+        android:layout_marginHorizontal="14dp"
+        android:layout_marginBottom="14dp"
+        android:fontFamily="sans-serif-medium"
         android:text="@string/file_transfer_upload"
-        app:icon="@android:drawable/ic_menu_upload"
+        android:textAllCaps="false"
+        android:textSize="15sp"
+        app:cornerRadius="14dp"
+        app:icon="@drawable/ic_upload"
+        app:iconGravity="textStart"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent" />

@@ -9,7 +9,7 @@
         android:id="@+id/tab_bar"
         android:layout_width="0dp"
         android:layout_height="48dp"
-        android:background="#1E2228"
+        android:background="@color/terminal_chrome_bg"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         app:layout_constraintEnd_toEndOf="parent"
@@ -18,13 +18,13 @@
 
         <androidx.appcompat.widget.AppCompatImageButton
             android:id="@+id/btn_back"
-            android:layout_width="48dp"
+            android:layout_width="44dp"
             android:layout_height="match_parent"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/terminal_back_desc"
-            android:padding="12dp"
+            android:padding="10dp"
             app:srcCompat="@drawable/ic_back"
-            app:tint="@android:color/white" />
+            app:tint="@color/terminal_tab_selected" />
 
         <com.google.android.material.tabs.TabLayout
             android:id="@+id/tab_layout"
@@ -33,37 +33,48 @@
             android:layout_weight="1"
             android:background="@android:color/transparent"
             app:tabIconTint="@null"
-            app:tabIndicatorColor="#4FC3F7"
+            app:tabIndicatorColor="@color/terminal_accent"
+            app:tabIndicatorFullWidth="false"
+            app:tabIndicatorHeight="3dp"
             app:tabInlineLabel="true"
-            app:tabMinWidth="72dp"
+            app:tabMinWidth="76dp"
             app:tabMode="scrollable"
-            app:tabPaddingEnd="12dp"
-            app:tabPaddingStart="12dp"
-            app:tabRippleColor="#33FFFFFF"
-            app:tabSelectedTextColor="@android:color/white"
+            app:tabPaddingEnd="14dp"
+            app:tabPaddingStart="14dp"
+            app:tabRippleColor="#2638BDF8"
+            app:tabSelectedTextColor="@color/terminal_tab_selected"
             app:tabTextAppearance="@style/TextAppearance.SSHTerminal.Tab"
-            app:tabTextColor="#B6BDC7" />
+            app:tabTextColor="@color/terminal_tab_unselected" />
 
         <androidx.appcompat.widget.AppCompatImageButton
             android:id="@+id/btn_add_session"
-            android:layout_width="48dp"
+            android:layout_width="44dp"
             android:layout_height="match_parent"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/add_ssh_session_desc"
-            android:padding="12dp"
+            android:padding="10dp"
             app:srcCompat="@drawable/ic_add"
-            app:tint="@android:color/white" />
+            app:tint="@color/terminal_tab_selected" />
 
         <androidx.appcompat.widget.AppCompatImageButton
             android:id="@+id/btn_more"
-            android:layout_width="48dp"
+            android:layout_width="44dp"
             android:layout_height="match_parent"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/terminal_actions_desc"
-            android:padding="12dp"
+            android:padding="10dp"
             app:srcCompat="@drawable/ic_more_vert"
-            app:tint="@android:color/white" />
+            app:tint="@color/terminal_tab_selected" />
     </LinearLayout>
+
+    <View
+        android:id="@+id/tab_bar_divider"
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:background="@color/terminal_divider"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/tab_bar" />
 
     <com.termux.view.TerminalView
         android:id="@+id/terminal_view"
@@ -72,26 +83,36 @@
         android:background="@android:color/black"
         android:focusable="true"
         android:focusableInTouchMode="true"
-        app:layout_constraintBottom_toTopOf="@id/input_container"
+        app:layout_constraintBottom_toTopOf="@id/input_divider"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/tab_bar" />
+        app:layout_constraintTop_toBottomOf="@id/tab_bar_divider" />
+
+    <View
+        android:id="@+id/input_divider"
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:background="@color/terminal_divider"
+        app:layout_constraintBottom_toTopOf="@id/input_container"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
 
     <LinearLayout
         android:id="@+id/input_container"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:background="#1E2228"
+        android:background="@color/terminal_chrome_bg"
         android:layoutDirection="ltr"
         android:orientation="vertical"
-        android:padding="4dp"
+        android:paddingHorizontal="6dp"
+        android:paddingVertical="6dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent">
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="32dp"
+            android:layout_height="34dp"
             android:orientation="horizontal">
 
             <androidx.appcompat.widget.AppCompatButton
@@ -107,8 +128,8 @@
                 style="@style/Widget.SSHTerminal.ExtraKey"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
+                android:layout_marginStart="5dp"
                 android:layout_weight="1"
-                android:layout_marginStart="4dp"
                 android:text="@string/key_tab" />
 
             <androidx.appcompat.widget.AppCompatButton
@@ -116,8 +137,8 @@
                 style="@style/Widget.SSHTerminal.ExtraKey"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
+                android:layout_marginStart="5dp"
                 android:layout_weight="1"
-                android:layout_marginStart="4dp"
                 android:text="@string/key_esc" />
 
             <androidx.appcompat.widget.AppCompatButton
@@ -125,8 +146,8 @@
                 style="@style/Widget.SSHTerminal.ExtraKey"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
+                android:layout_marginStart="5dp"
                 android:layout_weight="1"
-                android:layout_marginStart="4dp"
                 android:text="@string/key_paste" />
 
             <androidx.appcompat.widget.AppCompatButton
@@ -134,8 +155,8 @@
                 style="@style/Widget.SSHTerminal.ExtraKey"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
+                android:layout_marginStart="5dp"
                 android:layout_weight="1"
-                android:layout_marginStart="4dp"
                 android:text="@string/key_pgup" />
 
             <androidx.appcompat.widget.AppCompatButton
@@ -143,8 +164,8 @@
                 style="@style/Widget.SSHTerminal.ExtraKey"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
+                android:layout_marginStart="5dp"
                 android:layout_weight="1"
-                android:layout_marginStart="4dp"
                 android:contentDescription="@string/key_up_desc"
                 android:text="@string/key_up" />
 
@@ -153,16 +174,16 @@
                 style="@style/Widget.SSHTerminal.ExtraKey"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
+                android:layout_marginStart="5dp"
                 android:layout_weight="1"
-                android:layout_marginStart="4dp"
                 android:text="@string/key_pgdn" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="32dp"
-            android:orientation="horizontal"
-            android:layout_marginTop="4dp">
+            android:layout_height="34dp"
+            android:layout_marginTop="5dp"
+            android:orientation="horizontal">
 
             <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btn_home"
@@ -177,8 +198,8 @@
                 style="@style/Widget.SSHTerminal.ExtraKey"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
+                android:layout_marginStart="5dp"
                 android:layout_weight="1"
-                android:layout_marginStart="4dp"
                 android:text="@string/key_end" />
 
             <androidx.appcompat.widget.AppCompatButton
@@ -186,8 +207,8 @@
                 style="@style/Widget.SSHTerminal.ExtraKey"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
+                android:layout_marginStart="5dp"
                 android:layout_weight="1"
-                android:layout_marginStart="4dp"
                 android:contentDescription="@string/key_del_desc"
                 android:text="@string/key_del" />
 
@@ -196,8 +217,8 @@
                 style="@style/Widget.SSHTerminal.ExtraKey"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
+                android:layout_marginStart="5dp"
                 android:layout_weight="1"
-                android:layout_marginStart="4dp"
                 android:contentDescription="@string/key_enter_desc"
                 android:text="@string/key_enter" />
 
@@ -206,8 +227,8 @@
                 style="@style/Widget.SSHTerminal.ExtraKey"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
+                android:layout_marginStart="5dp"
                 android:layout_weight="1"
-                android:layout_marginStart="4dp"
                 android:contentDescription="@string/key_left_desc"
                 android:text="@string/key_left" />
 
@@ -216,8 +237,8 @@
                 style="@style/Widget.SSHTerminal.ExtraKey"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
+                android:layout_marginStart="5dp"
                 android:layout_weight="1"
-                android:layout_marginStart="4dp"
                 android:contentDescription="@string/key_down_desc"
                 android:text="@string/key_down" />
 
@@ -226,8 +247,8 @@
                 style="@style/Widget.SSHTerminal.ExtraKey"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
+                android:layout_marginStart="5dp"
                 android:layout_weight="1"
-                android:layout_marginStart="4dp"
                 android:contentDescription="@string/key_right_desc"
                 android:text="@string/key_right" />
         </LinearLayout>

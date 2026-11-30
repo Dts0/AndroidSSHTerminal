@@ -19,6 +19,7 @@ import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.sshtool.R
 import com.sshtool.databinding.DialogTransferRenameBinding
 import com.sshtool.databinding.FragmentFileTransferBinding
@@ -277,7 +278,7 @@ class FileTransferFragment : Fragment() {
         fun answer(choice: TransferChoice, name: String = "") {
             viewModel.answerTransferPrompt(args.sessionId, prompt.token, TransferAnswer(choice, name))
         }
-        val builder = AlertDialog.Builder(requireContext())
+        val builder = MaterialAlertDialogBuilder(requireContext())
             .setNegativeButton(R.string.cancel) { _, _ -> answer(TransferChoice.CANCEL) }
             .setOnCancelListener { answer(TransferChoice.CANCEL) }
         when (prompt.kind) {

@@ -1,12 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary">#1976D2</color>
-    <color name="primary_dark">#1565C0</color>
-    <color name="primary_container">#BBDEFB</color>
+    <!-- Modern Slate & Ocean Blue Palette (Light) -->
+    <color name="primary">#0284C7</color>
+    <color name="primary_dark">#0369A1</color>
+    <color name="primary_container">#E0F2FE</color>
     <color name="on_primary">#FFFFFF</color>
-    <color name="secondary">#26A69A</color>
-    <color name="surface">#FAFAFA</color>
-    <color name="on_surface">#212121</color>
-    <color name="on_surface_variant">#757575</color>
-    <color name="error">#D32F2F</color>
+    <color name="on_primary_container">#0369A1</color>
+    <color name="secondary">#0D9488</color>
+    <color name="on_secondary">#FFFFFF</color>
+
+    <color name="surface">#F3F6FA</color>
+    <color name="card_surface">#FFFFFF</color>
+    <color name="card_stroke">#E2E8F0</color>
+    <color name="divider">#E5E7EB</color>
+    <color name="on_surface">#0F172A</color>
+    <color name="on_surface_variant">#64748B</color>
+    <color name="error">#DC2626</color>
+
+    <color name="toolbar_background">#0284C7</color>
+    <color name="toolbar_on_background">#FFFFFF</color>
+    <color name="status_bar_color">#0369A1</color>
+
+    <color name="badge_icon_bg">#E0F2FE</color>
+    <color name="badge_icon_tint">#0284C7</color>
+    <color name="badge_folder_bg">#FEF3C7</color>
+    <color name="badge_folder_tint">#D97706</color>
+    <color name="badge_link_bg">#EDE9FE</color>
+    <color name="badge_link_tint">#7C3AED</color>
+
+    <!-- Terminal Dark Chrome -->
+    <color name="terminal_chrome_bg">#111827</color>
+    <color name="terminal_divider">#1F2937</color>
+    <color name="terminal_accent">#38BDF8</color>
+    <color name="terminal_tab_unselected">#94A3B8</color>
+    <color name="terminal_tab_selected">#F8FAFC</color>
 </resources>

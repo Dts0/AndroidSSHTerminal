@@ -1,30 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#334FC3F7">
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#4038BDF8">
     <item>
         <selector>
             <item android:state_enabled="false">
                 <shape>
-                    <solid android:color="#252A31" />
-                    <corners android:radius="4dp" />
+                    <solid android:color="#161E2B" />
+                    <stroke android:width="1dp" android:color="#1F2937" />
+                    <corners android:radius="7dp" />
                 </shape>
             </item>
             <item android:state_pressed="true">
                 <shape>
-                    <solid android:color="#3D6175" />
-                    <corners android:radius="4dp" />
+                    <solid android:color="#2B3A4E" />
+                    <stroke android:width="1dp" android:color="#38BDF8" />
+                    <corners android:radius="7dp" />
                 </shape>
             </item>
             <item android:state_selected="true">
                 <shape>
-                    <solid android:color="#185C7C" />
-                    <stroke android:width="1dp" android:color="#4FC3F7" />
-                    <corners android:radius="4dp" />
+                    <solid android:color="#0C4A6E" />
+                    <stroke android:width="1dp" android:color="#38BDF8" />
+                    <corners android:radius="7dp" />
                 </shape>
             </item>
             <item>
                 <shape>
-                    <solid android:color="#343B45" />
-                    <corners android:radius="4dp" />
+                    <solid android:color="#1F2937" />
+                    <stroke android:width="1dp" android:color="#334155" />
+                    <corners android:radius="7dp" />
                 </shape>
             </item>
         </selector>

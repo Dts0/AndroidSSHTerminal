@@ -1,9 +1,13 @@
 package com.sshtool.ui.filetransfer
 
+import android.content.res.ColorStateList
 import android.text.format.Formatter
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
+import androidx.core.widget.ImageViewCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -33,9 +37,31 @@ internal class RemoteFileAdapter(
             val context = root.context
             val safeName = entry.name.escapeRemoteText()
             tvFileName.text = safeName
-            fileIcon.setImageResource(
-                if (entry.isDirectory) android.R.drawable.ic_menu_agenda
-                else android.R.drawable.ic_menu_save
+            val (iconRes, bgColorRes, tintColorRes) = when {
+                entry.isSymbolicLink -> Triple(
+                    R.drawable.ic_link,
+                    R.color.badge_link_bg,
+                    R.color.badge_link_tint
+                )
+                entry.isDirectory -> Triple(
+                    R.drawable.ic_folder,
+                    R.color.badge_folder_bg,
+                    R.color.badge_folder_tint
+                )
+                else -> Triple(
+                    R.drawable.ic_file,
+                    R.color.badge_icon_bg,
+                    R.color.badge_icon_tint
+                )
+            }
+            fileIcon.setImageResource(iconRes)
+            ImageViewCompat.setImageTintList(
+                fileIcon,
+                ColorStateList.valueOf(ContextCompat.getColor(context, tintColorRes))
+            )
+            ViewCompat.setBackgroundTintList(
+                fileIconContainer,
+                ColorStateList.valueOf(ContextCompat.getColor(context, bgColorRes))
             )
 
             tvFileDetails.text = when {
