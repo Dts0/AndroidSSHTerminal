@@ -206,4 +206,13 @@
     <string name="file_transfer_save_name">繼續</string>
     <string name="file_transfer_download_name_changed">儲存檔案名稱已調整為：%1$s</string>
     <string name="file_transfer_download_completed_filename">下載完成：%1$s</string>
+    <string name="action_duplicate_tab">複製分頁</string>
+    <string name="action_close_tab">關閉分頁</string>
+    <string name="action_port_forwards">連接埠對應</string>
+    <string name="action_port_forwards_count">連接埠對應 (%1$d/%2$d)</string>
+    <string name="port_forward_status_active">執行中</string>
+    <string name="port_forward_status_starting">正在啟動…</string>
+    <string name="port_forward_remote_bind_address_hint">使用 127.0.0.1 僅限伺服器本機存取；0.0.0.0 或 * 需 SSH 伺服器開啟 GatewayPorts</string>
+    <string name="port_forward_remote_gateway_hint">提示：若外部無法存取，請檢查伺服器 sshd_config 的 GatewayPorts 設定與防火牆。</string>
+    <string name="error_remote_forward_rejected">遠端連接埠 %1$d 對應遭 SSH 伺服器拒絕。請檢查伺服器是否開啟 AllowTcpForwarding、連接埠是否已被佔用或是否有權限綁定。</string>
 </resources>

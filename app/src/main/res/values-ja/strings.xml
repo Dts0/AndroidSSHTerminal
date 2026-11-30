@@ -206,4 +206,13 @@
     <string name="file_transfer_save_name">続行</string>
     <string name="file_transfer_download_name_changed">保存ファイル名が変更されました：%1$s</string>
     <string name="file_transfer_download_completed_filename">ダウンロード完了：%1$s</string>
+    <string name="action_duplicate_tab">タブを複製</string>
+    <string name="action_close_tab">タブを閉じる</string>
+    <string name="action_port_forwards">ポート転送</string>
+    <string name="action_port_forwards_count">ポート転送 (%1$d/%2$d)</string>
+    <string name="port_forward_status_active">稼働中</string>
+    <string name="port_forward_status_starting">開始中…</string>
+    <string name="port_forward_remote_bind_address_hint">サーバーのローカルのみは 127.0.0.1。0.0.0.0 や * には SSH サーバー側の GatewayPorts 設定が必要です</string>
+    <string name="port_forward_remote_gateway_hint">ヒント：外部から接続できない場合は、サーバーの sshd_config の GatewayPorts 設定とファイアウォールを確認してください。</string>
+    <string name="error_remote_forward_rejected">リモートポート %1$d の転送が SSH サーバーに拒否されました。AllowTcpForwarding の設定、ポートの使用状況、バインド権限を確認してください。</string>
 </resources>

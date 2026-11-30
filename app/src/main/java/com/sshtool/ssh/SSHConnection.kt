@@ -115,6 +115,7 @@ internal class SSHConnection(
 
     private val trustStore = HostKeyTrustStore(context.applicationContext)
     private val knownHostsFile = File(context.filesDir, "known_hosts")
+    private val remoteForwardSocketFactory = RemoteForwardSocketFactory()
 
     @Volatile private var hostKeyRepository: StrictHostKeyRepository? = null
     @Volatile override var listener: SSHConnectionListener? = null
@@ -181,9 +182,10 @@ internal class SSHConnection(
                     if (useKeyAuth) "publickey" else "keyboard-interactive,password"
                 )
                 setConfig("HashKnownHosts", "yes")
-                serverAliveInterval = 15_000
                 serverAliveCountMax = 3
-                timeout = 30_000
+                // setServerAliveInterval() also sets the post-connect socket
+                // read timeout; do not overwrite it with a larger timeout afterwards.
+                serverAliveInterval = 15_000
                 connect(30_000)
             }
             if (closed.get()) {
@@ -367,18 +369,29 @@ internal class SSHConnection(
                 validatePortForward(rule)
                 val boundPort = when (rule.direction) {
                     PortForwardDirection.LOCAL -> sshSession.setPortForwardingL(
-                        rule.bindAddress,
+                        normalizeForwardTargetHost(rule.bindAddress),
                         rule.listenPort,
-                        rule.targetHost,
+                        normalizeForwardTargetHost(rule.targetHost),
                         rule.targetPort
                     )
                     PortForwardDirection.REMOTE -> {
-                        sshSession.setPortForwardingR(
-                            rule.bindAddress,
-                            rule.listenPort,
-                            rule.targetHost,
-                            rule.targetPort
-                        )
+                        val remoteBindAddress = normalizeRemoteBindAddress(rule.bindAddress)
+                        val targetHost = normalizeForwardTargetHost(rule.targetHost)
+                        try {
+                            sshSession.setPortForwardingR(
+                                remoteBindAddress,
+                                rule.listenPort,
+                                targetHost,
+                                rule.targetPort,
+                                remoteForwardSocketFactory
+                            )
+                        } finally {
+                            // JSch wakes _setPortForwardingR() via Thread.interrupt().
+                            // If the server replies before Thread.sleep(), the worker
+                            // thread stays interrupted unless we clear the flag here.
+                            Thread.interrupted()
+                        }
+                        currentCoroutineContext().ensureActive()
                         rule.listenPort
                     }
                 }
@@ -418,7 +431,7 @@ internal class SSHConnection(
                     PortForwardRuntimeState(
                         rule = rule,
                         status = PortForwardStatus.FAILED,
-                        userMessage = UserMessage.fromThrowable(failure, R.string.error_forward_start)
+                        userMessage = portForwardFailureMessage(rule, failure)
                     )
                 )
             }
@@ -716,11 +729,11 @@ internal class SSHConnection(
         runCatching {
             when (active.rule.direction) {
                 PortForwardDirection.LOCAL -> sshSession.delPortForwardingL(
-                    active.rule.bindAddress,
+                    normalizeForwardTargetHost(active.rule.bindAddress),
                     active.boundPort
                 )
                 PortForwardDirection.REMOTE -> sshSession.delPortForwardingR(
-                    active.rule.bindAddress,
+                    normalizeRemoteBindAddress(active.rule.bindAddress),
                     active.boundPort
                 )
             }

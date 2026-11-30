@@ -206,4 +206,13 @@
     <string name="file_transfer_save_name">继续</string>
     <string name="file_transfer_download_name_changed">保存文件名已调整为：%1$s</string>
     <string name="file_transfer_download_completed_filename">下载完成：%1$s</string>
+    <string name="action_duplicate_tab">复制标签页</string>
+    <string name="action_close_tab">关闭标签页</string>
+    <string name="action_port_forwards">端口映射</string>
+    <string name="action_port_forwards_count">端口映射 (%1$d/%2$d)</string>
+    <string name="port_forward_status_active">运行中</string>
+    <string name="port_forward_status_starting">正在启动…</string>
+    <string name="port_forward_remote_bind_address_hint">使用 127.0.0.1 仅限服务器本机访问；0.0.0.0 或 * 需 SSH 服务器开启 GatewayPorts</string>
+    <string name="port_forward_remote_gateway_hint">提示：若外部无法访问，请检查服务器 sshd_config 的 GatewayPorts 配置与防火墙。</string>
+    <string name="error_remote_forward_rejected">远程端口 %1$d 映射被 SSH 服务器拒绝。请检查服务器是否开启 AllowTcpForwarding、端口是否已被占用或是否有权限绑定。</string>
 </resources>

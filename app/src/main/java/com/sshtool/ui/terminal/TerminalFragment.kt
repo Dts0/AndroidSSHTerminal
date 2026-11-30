@@ -25,14 +25,18 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.withStarted
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.tabs.TabLayout
 import com.sshtool.R
 import com.sshtool.SSHToolApp
+import com.sshtool.data.model.PortForwardDirection
 import com.sshtool.databinding.FragmentTerminalBinding
 import com.sshtool.ssh.FileTransferState
+import com.sshtool.ssh.PortForwardRuntimeState
 import com.sshtool.ssh.PortForwardStatus
 import com.sshtool.ssh.SSHConnectionState
 import com.sshtool.ui.MainActivity
+import com.sshtool.ui.editor.isLoopbackPortForwardAddress
 import com.sshtool.util.UserMessage
 import com.sshtool.util.resolveMessage
 import com.termux.terminal.KeyHandler
@@ -76,6 +80,9 @@ class TerminalFragment : Fragment() {
     private var entryHostJob: Job? = null
     private var isOpeningFileTransfer = false
     private var terminalMenuPopup: PopupMenu? = null
+    private var tabDuplicateJob: Job? = null
+    private var portForwardStatusDialog: AlertDialog? = null
+    private val reportedFailedForwardKeys = mutableSetOf<String>()
     private var pressedDirectionButton: View? = null
     private val keyRepeatHandler = Handler(Looper.getMainLooper())
     private val keyRepeater = KeyRepeatController { delayMillis, task ->
@@ -290,6 +297,7 @@ class TerminalFragment : Fragment() {
                                 sessionId != null && b != null && button.isEnabled &&
                                     b.terminalView.isEnabled && !isLeavingScreen &&
                                     !isOpeningFileTransfer && terminalMenuPopup == null &&
+                                    portForwardStatusDialog?.isShowing != true &&
                                     hostPickerDialog?.isShowing != true &&
                                     hostKeyDialog?.isShowing != true &&
                                     viewLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
@@ -355,12 +363,19 @@ class TerminalFragment : Fragment() {
             // Recheck live state rather than trusting the state when the menu was opened.
             val session = activeSession()
             when (item.itemId) {
+                R.id.action_port_forwards -> showPortForwardStatusDialog()
                 R.id.action_file_transfer -> openFileTransfer()
                 R.id.action_connect -> if (session != null && canReconnect(session)) {
                     viewModel.reconnect(session.sessionId)
                 }
                 R.id.action_disconnect -> if (session != null && canDisconnect(session)) {
                     viewModel.disconnect(session.sessionId)
+                }
+                R.id.action_duplicate_tab -> if (session != null) {
+                    duplicateSession(session.host.id)
+                }
+                R.id.action_close_tab -> if (session != null) {
+                    closeTab(session.sessionId)
                 }
             }
             true
@@ -396,8 +411,18 @@ class TerminalFragment : Fragment() {
         )
         val menu = terminalMenuPopup?.menu ?: return
         menu.findItem(R.id.terminal_status).title = status
+        val forwards = session?.portForwardStates.orEmpty()
+        menu.findItem(R.id.action_port_forwards).apply {
+            isVisible = forwards.isNotEmpty()
+            if (forwards.isNotEmpty()) {
+                val activeCount = forwards.count { it.status == PortForwardStatus.ACTIVE }
+                title = getString(R.string.action_port_forwards_count, activeCount, forwards.size)
+            }
+        }
         menu.findItem(R.id.action_connect).isEnabled = session?.let(::canReconnect) == true
         menu.findItem(R.id.action_disconnect).isEnabled = session?.let(::canDisconnect) == true
+        menu.findItem(R.id.action_duplicate_tab).isEnabled = session != null
+        menu.findItem(R.id.action_close_tab).isEnabled = session != null
         menu.findItem(R.id.action_file_transfer).apply {
             isEnabled = session?.connectionState is SSHConnectionState.Connected
             title = when (val transfer = session?.fileTransferState) {
@@ -578,6 +603,28 @@ class TerminalFragment : Fragment() {
         }
     }
 
+    private fun duplicateSession(hostId: Long) {
+        tabDuplicateJob?.cancel()
+        tabDuplicateJob = viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                if (viewModel.addSessionForHost(hostId) == null && _binding != null) {
+                    Toast.makeText(requireContext(), R.string.host_not_found, Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                showHostLoadFailure(e)
+            }
+        }
+    }
+
+    private fun closeTab(sessionId: String) {
+        viewModel.closeSession(sessionId)
+        if (viewModel.uiState.value.sessions.isEmpty() && _binding != null) {
+            leaveScreen()
+        }
+    }
+
     private fun selectTab(sessionId: String) {
         val tab = (0 until binding.tabLayout.tabCount)
             .mapNotNull(binding.tabLayout::getTabAt)
@@ -625,11 +672,13 @@ class TerminalFragment : Fragment() {
         }
         when (state) {
             SSHConnectionState.Connecting -> {
+                reportedFailedForwardKeys.removeAll { it.startsWith("${session.sessionId}|") }
                 setTerminalInputEnabled(false)
             }
             SSHConnectionState.Connected -> {
                 setTerminalInputEnabled(true)
                 if (shouldActivateConnected) focusTerminalInput()
+                notifyFailedPortForwards(session)
             }
             is SSHConnectionState.HostKeyConfirmationRequired -> {
                 setTerminalInputEnabled(false)
@@ -640,6 +689,7 @@ class TerminalFragment : Fragment() {
                 showHostKeyDialog(session.sessionId, state)
             }
             is SSHConnectionState.Error -> {
+                reportedFailedForwardKeys.removeAll { it.startsWith("${session.sessionId}|") }
                 setTerminalInputEnabled(false)
                 val key = "${session.sessionId}|${state.userMessage ?: state.message}"
                 if (lastErrorToastKey != key) {
@@ -648,10 +698,80 @@ class TerminalFragment : Fragment() {
                 }
             }
             SSHConnectionState.Disconnected -> {
+                reportedFailedForwardKeys.removeAll { it.startsWith("${session.sessionId}|") }
                 setTerminalInputEnabled(false)
             }
         }
     }
+
+    private fun notifyFailedPortForwards(session: TerminalTabState) {
+        val ctx = context ?: return
+        session.portForwardStates
+            .filter { it.status == PortForwardStatus.FAILED }
+            .forEach { state ->
+                val detail = forwardErrorText(ctx, state)
+                val key = "${session.sessionId}|${state.rule.id}|${state.rule.direction}|${state.rule.listenPort}|$detail"
+                if (reportedFailedForwardKeys.add(key)) {
+                    Toast.makeText(ctx, detail, Toast.LENGTH_LONG).show()
+                }
+            }
+    }
+
+    private fun showPortForwardStatusDialog() {
+        keyRepeater.stop()
+        val session = activeSession() ?: return
+        if (session.portForwardStates.isEmpty()) return
+        portForwardStatusDialog?.dismiss()
+        val ctx = requireContext()
+        val lines = session.portForwardStates.joinToString("\n\n") { state ->
+            val directionLabel = ctx.getString(
+                if (state.rule.direction == PortForwardDirection.LOCAL) {
+                    R.string.port_forward_local
+                } else {
+                    R.string.port_forward_remote
+                }
+            )
+            val endpoint = ctx.getString(
+                R.string.port_forward_endpoint,
+                state.rule.bindAddress,
+                state.boundPort ?: state.rule.listenPort,
+                state.rule.targetHost,
+                state.rule.targetPort
+            )
+            val statusLine = when (state.status) {
+                PortForwardStatus.ACTIVE -> {
+                    val activeLabel = ctx.getString(R.string.port_forward_status_active)
+                    if (state.rule.direction == PortForwardDirection.REMOTE &&
+                        !state.rule.bindAddress.isLoopbackPortForwardAddress()
+                    ) {
+                        "$activeLabel\n${ctx.getString(R.string.port_forward_remote_gateway_hint)}"
+                    } else {
+                        activeLabel
+                    }
+                }
+                PortForwardStatus.PENDING,
+                PortForwardStatus.STARTING -> ctx.getString(R.string.port_forward_status_starting)
+                PortForwardStatus.FAILED -> forwardErrorText(ctx, state)
+            }
+            "[$directionLabel] $endpoint\n$statusLine"
+        }
+        portForwardStatusDialog = MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.action_port_forwards)
+            .setMessage(lines)
+            .setPositiveButton(android.R.string.ok, null)
+            .create()
+            .also { dialog ->
+                dialog.setOnDismissListener {
+                    if (portForwardStatusDialog === dialog) portForwardStatusDialog = null
+                }
+                dialog.show()
+            }
+    }
+
+    private fun forwardErrorText(ctx: Context, state: PortForwardRuntimeState): String =
+        state.userMessage?.let { ctx.resolveMessage(it) }
+            ?: state.error?.takeIf { it.isNotBlank() }
+            ?: ctx.getString(R.string.error_forward_start)
 
     private fun connectedStatusText(session: TerminalTabState): String {
         val parts = mutableListOf(getString(R.string.status_connected))
@@ -704,7 +824,7 @@ class TerminalFragment : Fragment() {
                     return@launch
                 }
                 val names = hosts.map { "${it.name}  (${it.host}:${it.port})" }.toTypedArray()
-                hostPickerDialog = AlertDialog.Builder(requireContext())
+                hostPickerDialog = MaterialAlertDialogBuilder(requireContext())
                     .setTitle(R.string.select_host)
                     .setItems(names) { _, which ->
                         hostPickerJob = viewLifecycleOwner.lifecycleScope.launch {
@@ -754,7 +874,7 @@ class TerminalFragment : Fragment() {
         keyRepeater.stop()
         dismissHostKeyDialog()
         hostKeyDialogKey = key
-        hostKeyDialog = AlertDialog.Builder(requireContext())
+        hostKeyDialog = MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.host_key_confirm_title)
             .setMessage(getString(
                 R.string.host_key_confirm_message,
@@ -783,7 +903,7 @@ class TerminalFragment : Fragment() {
         keyRepeater.stop()
         dismissHostKeyDialog()
         hostKeyDialogKey = key
-        hostKeyDialog = AlertDialog.Builder(requireContext())
+        hostKeyDialog = MaterialAlertDialogBuilder(requireContext())
             .setIcon(android.R.drawable.stat_sys_warning)
             .setTitle(R.string.host_key_changed_title)
             .setMessage(getString(
@@ -942,6 +1062,7 @@ class TerminalFragment : Fragment() {
             // in the short window before this Fragment view is destroyed.
             entryHostJob?.cancel()
             hostPickerJob?.cancel()
+            tabDuplicateJob?.cancel()
         } else {
             isLeavingScreen = false
         }
@@ -957,6 +1078,8 @@ class TerminalFragment : Fragment() {
         keyRepeater.stop()
         terminalMenuPopup?.dismiss()
         terminalMenuPopup = null
+        portForwardStatusDialog?.dismiss()
+        portForwardStatusDialog = null
         val b = _binding
         b?.root?.viewTreeObserver?.takeIf { it.isAlive }
             ?.removeOnWindowFocusChangeListener(windowFocusListener)
@@ -966,6 +1089,8 @@ class TerminalFragment : Fragment() {
         focusRunnable = null
         entryHostJob = null
         hostPickerJob = null
+        tabDuplicateJob = null
+        reportedFailedForwardKeys.clear()
         unbindScreenObservers()
         hostPickerDialog?.dismiss()
         hostPickerDialog = null

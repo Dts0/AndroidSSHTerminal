@@ -189,11 +189,19 @@ class HostEditorFragment : Fragment() {
             }
 
         fun renderDirectionHint() {
+            val isLocal = selectedDirection() == PortForwardDirection.LOCAL
             dialogBinding.tvDirectionHint.setText(
-                if (selectedDirection() == PortForwardDirection.LOCAL) {
+                if (isLocal) {
                     R.string.port_forward_local_hint
                 } else {
                     R.string.port_forward_remote_hint
+                }
+            )
+            dialogBinding.layoutBindAddress.helperText = getString(
+                if (isLocal) {
+                    R.string.port_forward_bind_address_hint
+                } else {
+                    R.string.port_forward_remote_bind_address_hint
                 }
             )
         }

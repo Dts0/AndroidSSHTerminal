@@ -231,4 +231,14 @@
     <string name="file_transfer_save_name">Continue</string>
     <string name="file_transfer_download_name_changed">Save name changed to: %1$s</string>
     <string name="file_transfer_download_completed_filename">Download complete: %1$s</string>
+    <string name="action_duplicate_tab">Duplicate tab</string>
+    <string name="action_close_tab">Close tab</string>
+    <string name="action_port_forwards">Port mappings</string>
+    <string name="action_port_forwards_count">Port mappings (%1$d/%2$d)</string>
+    <string name="port_forward_status_active">Active</string>
+    <string name="port_forward_status_starting">Starting…</string>
+    <string name="port_forward_remote_bind_address_hint">Use 127.0.0.1 for server loopback; 0.0.0.0 or * requires GatewayPorts on the SSH server</string>
+    <string name="port_forward_remote_gateway_hint">Note: If external access fails, check GatewayPorts in sshd_config and the server firewall.</string>
+    <!-- %1$d is a TCP port, not a count. -->
+    <string name="error_remote_forward_rejected" tools:ignore="PluralsCandidate">Remote port %1$d forwarding was rejected by the SSH server. Check AllowTcpForwarding, whether the port is already in use, or port permissions.</string>
 </resources>

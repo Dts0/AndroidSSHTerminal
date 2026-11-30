@@ -77,7 +77,10 @@ private fun String.localPortForwardBindKey(): String =
     }
 
 private fun String.remotePortForwardBindKey(): String {
-    val key = trim().lowercase()
+    var key = trim().lowercase()
+    if (key.length >= 2 && key.first() == '[' && key.last() == ']') {
+        key = key.substring(1, key.lastIndex).trim()
+    }
     return if (key == "*") "" else key
 }
 
