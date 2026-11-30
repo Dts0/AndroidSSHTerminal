@@ -3,6 +3,7 @@ package com.sshtool
 import android.app.Application
 import com.sshtool.data.repository.HostRepository
 import com.sshtool.background.KeepAliveController
+import com.sshtool.ui.settings.AppThemeMode
 
 class SSHToolApp : Application() {
 
@@ -19,6 +20,7 @@ class SSHToolApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        AppThemeMode.applySaved(this)
     }
 
     companion object {

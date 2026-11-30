@@ -41,7 +41,7 @@
             app:tabMode="scrollable"
             app:tabPaddingEnd="14dp"
             app:tabPaddingStart="14dp"
-            app:tabRippleColor="#2638BDF8"
+            app:tabRippleColor="@color/terminal_tab_ripple"
             app:tabSelectedTextColor="@color/terminal_tab_selected"
             app:tabTextAppearance="@style/TextAppearance.SSHTerminal.Tab"
             app:tabTextColor="@color/terminal_tab_unselected" />

@@ -27,4 +27,23 @@
     <color name="badge_folder_tint">#FBBF24</color>
     <color name="badge_link_bg">#2E1065</color>
     <color name="badge_link_tint">#C084FC</color>
+
+    <!-- Terminal Chrome (Dark) -->
+    <color name="terminal_chrome_bg">#111827</color>
+    <color name="terminal_divider">#1F2937</color>
+    <color name="terminal_accent">#38BDF8</color>
+    <color name="terminal_tab_unselected">#94A3B8</color>
+    <color name="terminal_tab_selected">#F8FAFC</color>
+    <color name="terminal_tab_ripple">#2638BDF8</color>
+    <color name="terminal_key_bg">#1F2937</color>
+    <color name="terminal_key_stroke">#334155</color>
+    <color name="terminal_key_pressed_bg">#2B3A4E</color>
+    <color name="terminal_key_selected_bg">#0C4A6E</color>
+    <color name="terminal_key_selected_stroke">#38BDF8</color>
+    <color name="terminal_key_disabled_bg">#161E2B</color>
+    <color name="terminal_key_disabled_stroke">#1F2937</color>
+    <color name="terminal_key_ripple">#4038BDF8</color>
+    <color name="terminal_key_text_normal">#E2E8F0</color>
+    <color name="terminal_key_text_disabled">#475569</color>
+    <color name="terminal_key_text_selected">#E0F2FE</color>
 </resources>

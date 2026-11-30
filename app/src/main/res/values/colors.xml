@@ -28,10 +28,22 @@
     <color name="badge_link_bg">#EDE9FE</color>
     <color name="badge_link_tint">#7C3AED</color>
 
-    <!-- Terminal Dark Chrome -->
-    <color name="terminal_chrome_bg">#111827</color>
-    <color name="terminal_divider">#1F2937</color>
-    <color name="terminal_accent">#38BDF8</color>
-    <color name="terminal_tab_unselected">#94A3B8</color>
-    <color name="terminal_tab_selected">#F8FAFC</color>
+    <!-- Terminal Chrome (Light) -->
+    <color name="terminal_chrome_bg">#F8FAFC</color>
+    <color name="terminal_divider">#E2E8F0</color>
+    <color name="terminal_accent">#0284C7</color>
+    <color name="terminal_tab_unselected">#64748B</color>
+    <color name="terminal_tab_selected">#0F172A</color>
+    <color name="terminal_tab_ripple">#260284C7</color>
+    <color name="terminal_key_bg">#FFFFFF</color>
+    <color name="terminal_key_stroke">#CBD5E1</color>
+    <color name="terminal_key_pressed_bg">#E0F2FE</color>
+    <color name="terminal_key_selected_bg">#0284C7</color>
+    <color name="terminal_key_selected_stroke">#0369A1</color>
+    <color name="terminal_key_disabled_bg">#F1F5F9</color>
+    <color name="terminal_key_disabled_stroke">#E2E8F0</color>
+    <color name="terminal_key_ripple">#330284C7</color>
+    <color name="terminal_key_text_normal">#0F172A</color>
+    <color name="terminal_key_text_disabled">#94A3B8</color>
+    <color name="terminal_key_text_selected">#FFFFFF</color>
 </resources>

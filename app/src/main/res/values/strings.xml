@@ -231,8 +231,12 @@
     <string name="file_transfer_save_name">Continue</string>
     <string name="file_transfer_download_name_changed">Save name changed to: %1$s</string>
     <string name="file_transfer_download_completed_filename">Download complete: %1$s</string>
-    <string name="action_duplicate_tab">Duplicate tab</string>
-    <string name="action_close_tab">Close tab</string>
+    <string name="action_duplicate_tab">Duplicate</string>
+    <string name="action_close_tab">Close</string>
+    <string name="settings_theme">Theme</string>
+    <string name="theme_system">Follow system</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
     <string name="action_port_forwards">Port mappings</string>
     <string name="action_port_forwards_count">Port mappings (%1$d/%2$d)</string>
     <string name="port_forward_status_active">Active</string>

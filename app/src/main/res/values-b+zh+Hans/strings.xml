@@ -206,8 +206,12 @@
     <string name="file_transfer_save_name">继续</string>
     <string name="file_transfer_download_name_changed">保存文件名已调整为：%1$s</string>
     <string name="file_transfer_download_completed_filename">下载完成：%1$s</string>
-    <string name="action_duplicate_tab">复制标签页</string>
-    <string name="action_close_tab">关闭标签页</string>
+    <string name="action_duplicate_tab">复制</string>
+    <string name="action_close_tab">关闭</string>
+    <string name="settings_theme">主题模式</string>
+    <string name="theme_system">跟随系统</string>
+    <string name="theme_light">浅色模式</string>
+    <string name="theme_dark">深色模式</string>
     <string name="action_port_forwards">端口映射</string>
     <string name="action_port_forwards_count">端口映射 (%1$d/%2$d)</string>
     <string name="port_forward_status_active">运行中</string>

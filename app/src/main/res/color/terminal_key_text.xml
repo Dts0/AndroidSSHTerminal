@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:state_enabled="false" android:color="#475569" />
-    <item android:state_selected="true" android:color="#E0F2FE" />
-    <item android:color="#E2E8F0" />
+    <item android:state_enabled="false" android:color="@color/terminal_key_text_disabled" />
+    <item android:state_selected="true" android:color="@color/terminal_key_text_selected" />
+    <item android:color="@color/terminal_key_text_normal" />
 </selector>
