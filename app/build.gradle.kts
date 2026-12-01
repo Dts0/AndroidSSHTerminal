@@ -26,8 +26,8 @@ android {
         applicationId = "com.sshtool"
         minSdk = 26
         targetSdk = 34
-        versionCode = 7
-        versionName = "1.1.5"
+        versionCode = 8
+        versionName = "1.1.6"
 
         // Keep dependency translations within our supported languages. Include the
         // legacy zh qualifier as well as scripts for AndroidX regional resources.
