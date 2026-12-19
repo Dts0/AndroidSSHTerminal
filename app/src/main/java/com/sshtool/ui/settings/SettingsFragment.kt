@@ -56,6 +56,9 @@ class SettingsFragment : Fragment() {
         binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
         binding.themeRow.setOnClickListener { showThemePicker() }
         binding.languageRow.setOnClickListener { showLanguagePicker() }
+        binding.extraKeysRow.setOnClickListener {
+            findNavController().navigate(SettingsFragmentDirections.actionSettingsToExtraKeyLayout())
+        }
         renderTheme()
         renderLanguage()
         renderKeepAlive()

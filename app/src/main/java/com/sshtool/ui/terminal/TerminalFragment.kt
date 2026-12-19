@@ -39,8 +39,8 @@ import com.sshtool.ui.MainActivity
 import com.sshtool.ui.editor.isLoopbackPortForwardAddress
 import com.sshtool.util.UserMessage
 import com.sshtool.util.resolveMessage
-import com.termux.terminal.KeyHandler
 import com.termux.terminal.TerminalSession
+import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -60,7 +60,8 @@ class TerminalFragment : Fragment() {
     }
 
     private var isLeavingScreen = false
-    private var ctrlArmed = false
+    private val modifiers = ExtraKeyModifiers()
+    private var keyLayout = ExtraKeyLayout.DEFAULT
     private var terminalFontSize = 14f
     private var entryHostRequestConsumed = false
     private var renderingTabs = false
@@ -209,17 +210,17 @@ class TerminalFragment : Fragment() {
             // vendored Termux implementation. Its writes now use the remote
             // TerminalSession byte sink rather than a hidden EditText.
             override fun onKeyDown(keyCode: Int, e: KeyEvent, session: TerminalSession): Boolean {
-                if (ctrlArmed && e.action == KeyEvent.ACTION_DOWN && !KeyEvent.isModifierKey(keyCode)) {
-                    clearCtrlAfterCurrentEvent()
+                if (modifiers.mask != 0 && e.action == KeyEvent.ACTION_DOWN && !KeyEvent.isModifierKey(keyCode)) {
+                    clearModifiersAfterCurrentEvent()
                 }
                 return false
             }
 
             override fun onKeyUp(keyCode: Int, e: KeyEvent): Boolean = false
             override fun onLongPress(event: MotionEvent): Boolean = false
-            override fun readControlKey(): Boolean = ctrlArmed
-            override fun readAltKey(): Boolean = false
-            override fun readShiftKey(): Boolean = false
+            override fun readControlKey(): Boolean = modifiers.isArmed(ExtraKeys.ctrl)
+            override fun readAltKey(): Boolean = modifiers.isArmed(ExtraKeys.alt)
+            override fun readShiftKey(): Boolean = modifiers.isArmed(ExtraKeys.shift)
             override fun readFnKey(): Boolean = false
 
             override fun onCodePoint(
@@ -227,10 +228,9 @@ class TerminalFragment : Fragment() {
                 ctrlDown: Boolean,
                 session: TerminalSession
             ): Boolean {
-                // TerminalView computed ctrlDown before invoking this callback,
-                // so clearing synchronously preserves Ctrl for this code point
-                // but not for later code points in the same IME commit batch.
-                if (ctrlArmed) clearCtrlArmed()
+                // Termux has already read the modifiers for this code point. Clear
+                // them now so the rest of the same IME commit is unaffected.
+                clearModifiers()
                 return false
             }
 
@@ -256,24 +256,32 @@ class TerminalFragment : Fragment() {
     }
 
     private fun setupExtraKeys() {
-        binding.btnCtrl.setOnClickListener {
-            ctrlArmed = !ctrlArmed
-            renderCtrlState()
-            focusTerminalInput()
+        keyLayout = ExtraKeyPreferences(requireContext()).load()
+        binding.inputContainer.render(keyLayout, preview = false) { _, button, key ->
+            when (key) {
+                is ExtraKey.Modifier -> button.setOnClickListener {
+                    modifiers.toggle(key)
+                    binding.inputContainer.showModifiers(keyLayout, modifiers)
+                    focusTerminalInput()
+                }
+                is ExtraKey.Code -> if (key.repeats) {
+                    setupRepeatingDirectionKey(button, key.keyCode)
+                } else {
+                    button.setOnClickListener { sendTerminalKey(key.keyCode) }
+                }
+                is ExtraKey.Character -> button.setOnClickListener {
+                    binding.terminalView.inputCodePoint(
+                        TerminalView.KEY_EVENT_SOURCE_SOFT_KEYBOARD, key.char.code, false, false
+                    )
+                }
+                ExtraKey.Paste -> button.setOnClickListener {
+                    clearModifiers()
+                    pasteClipboard()
+                }
+                ExtraKey.Empty -> Unit
+            }
         }
-        binding.btnTab.setOnClickListener { sendRaw("\t") }
-        binding.btnEsc.setOnClickListener { sendRaw("\u001B") }
-        binding.btnPaste.setOnClickListener { pasteClipboard() }
-        setupRepeatingDirectionKey(binding.btnUp, KeyEvent.KEYCODE_DPAD_UP)
-        setupRepeatingDirectionKey(binding.btnDown, KeyEvent.KEYCODE_DPAD_DOWN)
-        setupRepeatingDirectionKey(binding.btnRight, KeyEvent.KEYCODE_DPAD_RIGHT)
-        setupRepeatingDirectionKey(binding.btnLeft, KeyEvent.KEYCODE_DPAD_LEFT)
-        binding.btnPgup.setOnClickListener { sendTerminalKey(KeyEvent.KEYCODE_PAGE_UP) }
-        binding.btnPgdn.setOnClickListener { sendTerminalKey(KeyEvent.KEYCODE_PAGE_DOWN) }
-        binding.btnHome.setOnClickListener { sendTerminalKey(KeyEvent.KEYCODE_MOVE_HOME) }
-        binding.btnEnd.setOnClickListener { sendTerminalKey(KeyEvent.KEYCODE_MOVE_END) }
-        binding.btnDel.setOnClickListener { sendTerminalKey(KeyEvent.KEYCODE_FORWARD_DEL) }
-        binding.btnEnter.setOnClickListener { sendTerminalKey(KeyEvent.KEYCODE_ENTER) }
+        binding.inputContainer.showModifiers(keyLayout, modifiers)
         setTerminalInputEnabled(false)
     }
 
@@ -539,7 +547,7 @@ class TerminalFragment : Fragment() {
         keyRepeater.stop()
         terminalMenuPopup?.dismiss()
         val previousSessionId = attachedSessionId
-        if (previousSessionId != null) clearCtrlArmed()
+        if (previousSessionId != null) clearModifiers()
         attachedSessionId = session.sessionId
         screenRefreshPending = false
         val changed = b.terminalView.attachSession(session.terminalSession)
@@ -943,33 +951,11 @@ class TerminalFragment : Fragment() {
         b.terminalView.isEnabled = enabled
         b.terminalView.isFocusable = enabled
         b.terminalView.isFocusableInTouchMode = enabled
-        b.btnCtrl.isEnabled = enabled
-        b.btnTab.isEnabled = enabled
-        b.btnEsc.isEnabled = enabled
-        b.btnPaste.isEnabled = enabled
-        b.btnUp.isEnabled = enabled
-        b.btnDown.isEnabled = enabled
-        b.btnLeft.isEnabled = enabled
-        b.btnRight.isEnabled = enabled
-        b.btnPgup.isEnabled = enabled
-        b.btnPgdn.isEnabled = enabled
-        b.btnHome.isEnabled = enabled
-        b.btnEnd.isEnabled = enabled
-        b.btnDel.isEnabled = enabled
-        b.btnEnter.isEnabled = enabled
+        b.inputContainer.setInputEnabled(enabled)
         if (!enabled) {
             keyRepeater.stop()
-            clearCtrlArmed()
+            clearModifiers()
         }
-    }
-
-    private fun sendRaw(raw: String) {
-        val sessionId = viewModel.uiState.value.activeSessionId ?: return
-        viewModel.send(sessionId, raw)
-        // Ctrl is a one-shot modifier. Extra-key buttons already encode their
-        // own escape/control sequence, so they must consume the armed state as
-        // surely as a hardware or IME key does.
-        if (ctrlArmed) clearCtrlArmed()
     }
 
     private fun sendTerminalKey(keyCode: Int) {
@@ -977,9 +963,8 @@ class TerminalFragment : Fragment() {
         if (!b.terminalView.isEnabled) return
         // Reuse Termux's key encoder so cursor/Home/End keys switch between
         // CSI and SS3 when the active remote application toggles DECCKM.
-        val keyModifiers = if (ctrlArmed) KeyHandler.KEYMOD_CTRL else 0
-        b.terminalView.handleKeyCode(keyCode, keyModifiers)
-        if (ctrlArmed) clearCtrlArmed()
+        b.terminalView.handleKeyCode(keyCode, modifiers.mask)
+        clearModifiers()
     }
 
     private fun pasteClipboard() {
@@ -998,21 +983,17 @@ class TerminalFragment : Fragment() {
         }
     }
 
-    private fun renderCtrlState() {
-        _binding?.btnCtrl?.isSelected = ctrlArmed
-        _binding?.btnCtrl?.alpha = if (ctrlArmed) 1f else 0.75f
-    }
-
-    private fun clearCtrlAfterCurrentEvent() {
+    private fun clearModifiersAfterCurrentEvent() {
         val b = _binding ?: return
         b.terminalView.post {
-            if (_binding === b) clearCtrlArmed()
+            if (_binding === b) clearModifiers()
         }
     }
 
-    private fun clearCtrlArmed() {
-        ctrlArmed = false
-        renderCtrlState()
+    private fun clearModifiers() {
+        if (modifiers.mask == 0) return
+        modifiers.clear()
+        _binding?.inputContainer?.showModifiers(keyLayout, modifiers)
     }
 
     private fun focusTerminalInput() {
@@ -1070,6 +1051,7 @@ class TerminalFragment : Fragment() {
 
     override fun onPause() {
         keyRepeater.stop()
+        clearModifiers()
         terminalMenuPopup?.dismiss()
         super.onPause()
     }
@@ -1084,7 +1066,7 @@ class TerminalFragment : Fragment() {
         b?.root?.viewTreeObserver?.takeIf { it.isAlive }
             ?.removeOnWindowFocusChangeListener(windowFocusListener)
         b?.terminalView?.invalidateInputConnection()
-        clearCtrlArmed()
+        clearModifiers()
         focusRunnable?.let { runnable -> b?.terminalView?.removeCallbacks(runnable) }
         focusRunnable = null
         entryHostJob = null

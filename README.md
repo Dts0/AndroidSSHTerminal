@@ -7,7 +7,10 @@ Android SSH terminal client with multiple sessions, port forwarding, and SFTP fi
 ## Interface and languages
 
 - Compact terminal header with session tabs, connection status, and a session actions menu.
-- Two rows of shortcut keys, including arrows, PgUp/PgDn, Delete, Enter, and Paste. Direction keys repeat after a
+- Customize the two rows of seven keys in **Settings → Terminal shortcut keys**. Tap a slot and choose a key,
+  or drag one key onto another to swap them. Save to apply the layout to all sessions. Options include Alt,
+  F1–F12, Insert, symbols, Paste and blank slots. Long-press the terminal to paste without a shortcut.
+- Tap Shift then Tab for back-tab. Ctrl, Shift and Alt combine and reset after one key. Arrows repeat after a
   400 ms hold, then every 50 ms. Screenshots and screen recording are allowed.
 - Interface languages: English, Simplified Chinese, Traditional Chinese, and Japanese.
 - Open the **⋮ menu on the home screen → Settings → Language** to change the language.
@@ -131,7 +134,7 @@ Still recommended before a real public release:
 - verify private key auth on real device
 - verify first-connect host key trust prompt
 - verify reconnect after trusting fingerprint
-- verify tab completion / backspace / paste / ctrl keys on device
+- verify layout editing and persistence, Tab completion, Shift+Tab, Backspace, Paste, Ctrl and Alt on device
 - verify disconnect/reconnect/background behavior
 - verify all four interface languages, Auto/system-language changes, and persisted manual selections
 - verify language changes preserve sessions, terminal buffers, navigation state, and active transfers

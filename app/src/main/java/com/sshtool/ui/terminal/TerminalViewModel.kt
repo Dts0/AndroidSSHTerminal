@@ -266,12 +266,6 @@ class TerminalViewModel(private val repository: HostRepository) : ViewModel() {
         publish()
     }
 
-    fun send(sessionId: String, data: String): Boolean {
-        val accepted = manager.send(sessionId, data)
-        if (!accepted) handleSendRejected(sessionId)
-        return accepted
-    }
-
     private fun handleSendRejected(sessionId: String) {
         onMain {
             val managed = sessions[sessionId] ?: return@onMain

@@ -63,7 +63,7 @@ class LocalizationResourcesTest {
         }
         val base = strings("app", "values")
         listOf("key_ctrl", "key_tab", "key_esc", "key_pgup", "key_pgdn", "key_home", "key_end",
-            "key_del", "key_enter", "key_up", "key_down", "key_left", "key_right").forEach {
+            "key_del", "key_enter", "key_backspace", "key_up", "key_down", "key_left", "key_right").forEach {
             assertEquals(it, "false", base.getValue(it).getAttribute("translatable"))
         }
     }
